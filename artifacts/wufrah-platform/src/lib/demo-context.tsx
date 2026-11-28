@@ -75,8 +75,8 @@ export function DemoProvider({ children, isolatedState, fixedNow }: { children: 
       if (action.type === 'reset' && actual !== null)
         window.localStorage.setItem(`${STORAGE_KEY}.before-reset.${Date.now()}.${crypto.randomUUID()}`, actual);
       const previous = snapshot.current.state;
-      const addedFirstExtension = !previous.farmProfile && !previous.listings.some(item => item.photo) &&
-        (outcome.state.farmProfile || outcome.state.listings.some(item => item.photo));
+      const addedFirstExtension = !previous.farmProfile && !previous.listings.some(item => item.photo || item.passport?.storageChanged) &&
+        (outcome.state.farmProfile || outcome.state.listings.some(item => item.photo || item.passport?.storageChanged));
       if (addedFirstExtension && actual !== null) {
         window.localStorage.setItem(`${STORAGE_KEY}.before-p3-plus.${Date.now()}.${crypto.randomUUID()}`, actual);
       }

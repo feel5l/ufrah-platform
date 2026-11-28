@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { makeBackup, parseBackup } from '../src/lib/backup.ts';
 import { initialState } from '../src/lib/demo-logic.ts';
+import { getFarmJourney } from '../src/lib/farm-journey.ts';
 import { isValidStoredState } from '../src/lib/demo-validation.ts';
 import { safeApplyAction } from '../src/lib/safe-actions.ts';
 
@@ -56,4 +57,25 @@ test('يعيد الإدراج معرف الدفعة الجديدة ويحفظ ل
   const rejected = safeApplyAction(profile, { type: 'publish', input: { ...input, photo: 'data:image/svg+xml;base64,PHN2Zz4=' } }, now);
   assert.equal(rejected.result.ok, false);
   assert.deepEqual(rejected.state.listings, profile.listings);
+});
+
+test('يرفع اقتراب النافذة أولوية التصريف ويوقفها عند تغير الحفظ', () => {
+  const state = initialState(now);
+  const listing = state.listings[0];
+  const passport = {
+    maturity: 'crop-appropriate', temperatureC: 22, temperatureSource: 'declared',
+    storageEvidence: '', transportHours: 1, recipientEligible: true, recipientEvidence: 'سيناريو اختبار',
+    bioFacilityAccepted: false, source: 'سيناريو', evidence: '', mode: 'simulation', checkedAt: now.toISOString(),
+  } as const;
+  const eligible = safeApplyAction(state, { type: 'passport', listingId: listing.id, data: passport }, now).state;
+  assert.equal(getFarmJourney(eligible, listing.id, now)?.priority.level, 'normal');
+  const nearEnd = new Date(Date.parse(listing.harvestAt) + 19 * 3600000);
+  assert.equal(getFarmJourney(eligible, listing.id, nearEnd)?.priority.level, 'urgent');
+  const held = safeApplyAction(eligible, {
+    type: 'passport', listingId: listing.id, data: { ...passport, storageChanged: true },
+  }, nearEnd).state;
+  assert.equal(getFarmJourney(held, listing.id, nearEnd)?.decision.status, 'review');
+  assert.equal(getFarmJourney(held, listing.id, nearEnd)?.priority.level, 'hold');
+  assert.equal(held.listings[0].quantity, listing.quantity);
+  assert.equal(safeApplyAction(held, { type: 'decide', offerId: held.offers[0].id, decision: 'accept' }, nearEnd).result.ok, false);
 });

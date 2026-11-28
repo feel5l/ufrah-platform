@@ -134,7 +134,38 @@ async function guidedListing(browser, origin, log) {
     assert.equal(new URL(page.url()).searchParams.get('id'), second.id);
     assert.match(await page.getByTestId('status-decision').innerText(), /يحتاج مراجعة/);
     log('P3+ إدراج موجّه لدفعتين مع صورة محلية اختيارية، وفتح الجواز الصحيح بعد إعادة التحميل');
+    await fillPassport(page);
+    await page.getByRole('link', { name: 'متابعة رحلة الدفعة' }).click();
+    const priority = page.getByTestId('disposition-priority');
+    assert.match(await priority.innerText(), /أولوية عادية/);
+    for (let increment = 0; increment < 3; increment++) {
+      await page.getByTestId('clock-advance-6').click();
+    }
+    await priority.filter({ hasText: 'أولوية مرتفعة' }).waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(origin + `/passport?id=${second.id}`);
+    await page.getByLabel('تغيّرت ظروف الحفظ وتحتاج إلى مراجعة').check();
+    await page.getByTestId('button-save-passport').click();
+    await page.getByTestId('status-decision').filter({ hasText: 'يحتاج مراجعة' }).waitFor();
+    await page.getByRole('link', { name: 'متابعة رحلة الدفعة' }).click();
+    await priority.filter({ hasText: 'أولوية للتحقق' }).waitFor();
+    assert.equal((await state()).listings.at(-1).quantity, 7);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    log('P3+ أولوية تصريف مفسّرة تتغير مع الوقت وتوقف المسار بعد تغير ظروف الحفظ');
   } finally {
     await context.close();
   }
+}
+
+
+async function fillPassport(page) {
+  await page.getByTestId('input-maturity').selectOption('crop-appropriate');
+  await page.getByTestId('input-temperature').fill('22');
+  await page.getByTestId('input-temp-source').selectOption('declared');
+  await page.getByTestId('input-transport-hours').fill('1');
+  await page.getByTestId('input-recipient-eligible').check();
+  await page.getByTestId('input-recipient-evidence').fill('سيناريو محلي للاختبار');
+  await page.getByTestId('input-source').fill('مزرعة اختبار افتراضية');
+  await page.getByTestId('button-save-passport').click();
+  await page.getByTestId('status-decision').filter({ hasText: 'مستوفٍ للقواعد' }).waitFor();
 }

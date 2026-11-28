@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import QRCode from 'qrcode';
-import { farmJourneyHref } from '@/lib/farm-journey';
+import { dispositionPriority, farmJourneyHref } from '@/lib/farm-journey';
 import { useDemo } from '../lib/demo-context';
 import { EMPTY_PASSPORT, evaluateCascade } from '../lib/cascade-engine';
 import type { DataSource, Maturity, PassportData } from '../lib/competition-types';
@@ -17,7 +17,8 @@ export default function PassportPage() {
   const demo = useDemo();
   const search = useSearch();
   const [, navigate] = useLocation();
-  const id = new URLSearchParams(search).get('id') ?? demo.listings[0]?.id ?? '';
+  const query = new URLSearchParams(search);
+  const id = query.get('id') ?? demo.listings[0]?.id ?? '';
   const listing = demo.listings.find(l => l.id === id);
   const [form, setForm] = useState<PassportData>(EMPTY_PASSPORT);
   const [temp, setTemp] = useState('');
@@ -52,6 +53,7 @@ export default function PassportPage() {
   const offers = demo.offers.filter(o => o.listingId === id);
   const orders = demo.orders.filter(o => o.listingId === id);
   const audit = (demo.audit ?? []).filter(a => a.entityId === id || orders.some(o => o.id === a.entityId) || offers.some(o => o.id === a.entityId));
+  const selectedOrder = orders.find(order => order.id === query.get('order'));
   const p = listing?.passport;
 
   return <div className="cp">
@@ -63,7 +65,7 @@ export default function PassportPage() {
           {demo.listings.map(l => <option key={l.id} value={l.id}>{l.crop} — {l.farm} — {l.id}</option>)}
         </select>
       </label>
-      <div className="cp-links"><Link href="/farm">المزرعة</Link>{listing && <Link href={farmJourneyHref(id)}>متابعة رحلة الدفعة</Link>}<Link href="/marketplace">سوق الفوائض</Link><Link href="/routing">التوجيه</Link><Link href="/logistics">النقل</Link><Link href={`/smart-match?id=${encodeURIComponent(id)}`}>الترشيح</Link></div>
+      <div className="cp-links"><Link href="/farm">المزرعة</Link>{listing && <Link href={farmJourneyHref(id, selectedOrder?.id)}>متابعة رحلة الدفعة</Link>}<Link href="/marketplace">سوق الفوائض</Link><Link href="/routing">التوجيه</Link><Link href="/logistics">النقل</Link><Link href={`/smart-match?id=${encodeURIComponent(id)}`}>الترشيح</Link></div>
     </div>
     {!listing || !d ? <div className="panel">لم تُعثر على الدفعة {id}.</div> : <>
       <div className="cp-grid">
@@ -74,6 +76,7 @@ export default function PassportPage() {
             <div><dt>المسار المقترح</dt><dd>{d.route ?? 'لا مسار حتى التحقق'}</dd></div>
             <div><dt>الوقت المتبقي (تقدير)</dt><dd>{d.remainingHours === null ? 'غير معروف' : `${d.remainingHours.toFixed(1)} ساعة`}</dd></div>
           </dl>
+          <p>مؤشر تصريف تجريبي للمتبقي — {dispositionPriority(d, listing.quantity).label}. مؤشر تنسيقي غير معتمد علميًا.</p>
           <h3>الأسباب</h3><ul>{d.reasons.map(r => <li key={r}>{r}</li>)}</ul>
           {d.missing.length > 0 && <><h3>بيانات ناقصة</h3><ul>{d.missing.map(r => <li key={r}>{r}</li>)}</ul></>}
           <h3>تحذيرات</h3><ul>{d.warnings.map(r => <li key={r}>{r}</li>)}</ul>
@@ -109,6 +112,7 @@ export default function PassportPage() {
           <label>درجة الحرارة (°م)<input data-testid="input-temperature" type="number" step="0.1" min={-50} max={80} value={temp} onChange={e => setTemp(e.target.value)} placeholder="اتركه فارغًا إن لم يُقس"/></label>
           <label>مصدر الحرارة<select data-testid="input-temp-source" value={form.temperatureSource} onChange={e => set('temperatureSource', e.target.value as DataSource)}>{Object.entries(SOURCE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <label>ساعات النقل المتوقعة<input data-testid="input-transport-hours" type="number" step="0.5" min={0} max={720} value={hours} onChange={e => setHours(e.target.value)}/></label>
+          <label className="cp-check wide"><input type="checkbox" checked={form.storageChanged ?? false} onChange={e => set('storageChanged', e.target.checked || undefined)}/>تغيّرت ظروف الحفظ وتحتاج إلى مراجعة</label>
           <label className="wide">توثيق الحفظ المبرد<textarea data-testid="input-storage-evidence" maxLength={2000} value={form.storageEvidence} onChange={e => set('storageEvidence', e.target.value)}/></label>
           <label className="cp-check"><input data-testid="input-recipient-eligible" type="checkbox" checked={form.recipientEligible} onChange={e => set('recipientEligible', e.target.checked)}/>أقر بأهلية جهة الاستلام</label>
           <label className="cp-check"><input data-testid="input-bio-accepted" type="checkbox" checked={form.bioFacilityAccepted} onChange={e => set('bioFacilityAccepted', e.target.checked)}/>قبول منشأة تحويل حيوي</label>

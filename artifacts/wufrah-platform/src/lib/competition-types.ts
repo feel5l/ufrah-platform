@@ -6,6 +6,7 @@ export interface PassportData {
   temperatureC: number | null;
   temperatureSource: DataSource;
   storageEvidence: string;
+  storageChanged?: boolean;
   transportHours: number | null;
   recipientEligible: boolean;
   recipientEvidence: string;

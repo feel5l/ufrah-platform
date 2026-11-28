@@ -17,7 +17,8 @@ export const EMPTY_PASSPORT: PassportData = {
 export function validPassport(value: unknown): value is PassportData {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const p = value as PassportData;
-  return ['unknown', 'crop-appropriate', 'khalal', 'rutab', 'tamr'].includes(p.maturity) &&
+  return (p.storageChanged === undefined || typeof p.storageChanged === 'boolean') &&
+    ['unknown', 'crop-appropriate', 'khalal', 'rutab', 'tamr'].includes(p.maturity) &&
     ['measured', 'declared', 'assumed', 'unknown'].includes(p.temperatureSource) &&
     (p.temperatureC === null || (Number.isFinite(p.temperatureC) && p.temperatureC >= -50 && p.temperatureC <= 80)) &&
     (p.transportHours === null || (Number.isFinite(p.transportHours) && p.transportHours >= 0 && p.transportHours <= 720)) &&
@@ -50,6 +51,7 @@ export function evaluateCascade(listing: Listing, now: Date, passport: PassportD
   }
   if (Date.parse(passport.checkedAt) > now.getTime()) missing.push('وقت فحص غير مستقبلي');
   if (Date.parse(passport.checkedAt) < Date.parse(listing.harvestAt)) missing.push('فحص بعد القطف');
+  if (passport.storageChanged) missing.push('تغيرت ظروف الحفظ؛ يلزم فحص محدث والتحقق المتخصص قبل المتابعة');
   if (passport.maturity === 'unknown') missing.push('مرحلة النضج');
   if (listing.crop === 'تمور' && passport.maturity !== 'tamr') {
     reasons.push('الخلال والرطب ليسا تمرًا جافًا؛ لا توجد نوافذ معتمدة لهما في هذا النموذج.');

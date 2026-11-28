@@ -25,8 +25,12 @@ export default function FarmJourneyPage() {
         <h2>{journey.listing.crop} · <bdi>{journey.listing.id}</bdi></h2>
         <p>{journey.listing.farm} · {journey.listing.region}</p>
         <p>الكمية الأصلية {tons.format(journey.listing.originalQuantity)} طن · المتبقي {tons.format(journey.listing.quantity)} طن</p>
+        <p data-testid="disposition-priority">
+          <strong>أولوية التصريف التجريبية — {journey.priority.label}</strong> · {journey.priority.explanation}
+        </p>
+        <p>الترتيب للتنسيق داخل المحاكاة ولم يُعتمد علميًا. تحسب الأولوية على الكمية المتبقية.</p>
         <h3>الإجراء التالي</h3>
-        {journey.decision.status !== 'eligible' ? <>
+        {journey.priority.level === 'empty' ? <p>راجع الطلبات المرتبطة بالدفعة.</p> : journey.decision.status !== 'eligible' ? <>
           <p>{[...journey.decision.reasons, ...journey.decision.missing].join('؛ ')}</p>
           <Link className="btn primary" href={`/passport?id=${encodeURIComponent(listingId)}`}>مراجعة جواز الدفعة</Link>
         </> : <Link className="btn primary" href={`/smart-match?id=${encodeURIComponent(listingId)}`}>مراجعة المطابقة والعروض</Link>}
