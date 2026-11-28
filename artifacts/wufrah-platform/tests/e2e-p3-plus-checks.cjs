@@ -234,6 +234,45 @@ async function guidedListing(browser, origin, log) {
     await page.setViewportSize({ width: 390, height: 844 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     log('P3+ حجز وتجهيز محفوظان مع استئناف الطلب نفسه، وتوقف بعد تغير الحفظ ثم تحميل ووصول افتراضيان');
+
+    const deliveredRaw = await page.evaluate(key => localStorage.getItem(key), key);
+    await orderCard.getByLabel('الكمية الفعلية المرصودة (طن)').fill('3');
+    await orderCard.getByRole('button', { name: 'تسجيل الاستلام التجريبي' }).click();
+    await orderCard.getByRole('alert').filter({ hasText: 'المطابقة الكاملة تتطلب تطابق الكميات' }).waitFor();
+    assert.equal((await state()).ledger.length, 0);
+    await orderCard.getByLabel('الكمية الفعلية المرصودة (طن)').fill('4');
+    await orderCard.getByRole('button', { name: 'تسجيل الاستلام التجريبي' }).click();
+    await orderCard.getByTestId(`receipt-summary-${orderId}`).waitFor();
+    const closed = await state();
+    assert.equal(closed.orders[0].status, 'confirmed');
+    assert.equal(closed.orders[0].receipt.observedQuantity, 4);
+    assert.equal(closed.ledger.length, 1);
+    assert.deepEqual([closed.ledger[0].gross, closed.ledger[0].commission, closed.ledger[0].net], [900, 45, 855]);
+    assert.equal(await orderCard.getByRole('button', { name: 'تسجيل الاستلام التجريبي' }).count(), 0);
+    log('P3+ يقبل الاستلام عند تطابق الوزن ويغلق الطلب بقيد تجريبي واحد');
+
+    const disputeContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ar-SA' });
+    try {
+      await disputeContext.addInitScript(({ key, raw }) => localStorage.setItem(key, raw), { key, raw: deliveredRaw });
+      const disputePage = await disputeContext.newPage();
+      await disputePage.goto(origin + `/logistics?order=${orderId}`);
+      const card = disputePage.getByTestId(`logistics-order-${orderId}`);
+      await card.getByLabel('نتيجة الاستلام').selectOption('dispute');
+      await card.getByLabel('الكمية الفعلية المرصودة (طن)').fill('4');
+      await card.getByLabel('الكمية المطابقة (طن)').fill('3.5');
+      await card.getByLabel('سبب عدم المطابقة').fill('رفض جزئي في سيناريو الاختبار');
+      await card.getByRole('button', { name: 'تسجيل الاستلام التجريبي' }).click();
+      await card.getByTestId(`receipt-summary-${orderId}`).waitFor();
+      const dispute = await disputePage.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
+      assert.equal(dispute.orders[0].status, 'disputed');
+      assert.equal(dispute.orders[0].receipt.acceptedQuantity, 3.5);
+      assert.equal(dispute.listings.at(-1).quantity, 3);
+      assert.equal(dispute.ledger.length, 0);
+      assert.equal(await disputePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      log('P3+ يوثّق الرفض الجزئي والبلاغ ويحجز الأوزان دون قيد أو إعادة غير متحققة للمخزون');
+    } finally {
+      await disputeContext.close();
+    }
   } finally {
     await context.close();
   }

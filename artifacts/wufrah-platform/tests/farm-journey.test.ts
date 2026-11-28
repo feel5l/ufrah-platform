@@ -148,3 +148,50 @@ test('يحجز سعة الشحنة الموجهة ولا يبدأ النقل ق�
   assert.equal(cancelled.state.listings.at(-1)?.quantity, 7);
   assert.equal(safeApplyAction(cancelled.state, { type: 'cancel', orderId }, now).result.ok, false);
 });
+
+function deliveredGuidedOrder() {
+  const fixture = readyGuidedOrder();
+  const { orderId, truckId } = fixture;
+  let working = fixture.state;
+  for (const action of [
+    { type: 'book', orderId, truckId }, { type: 'prepare', orderId },
+    { type: 'advance', orderId, event: 'start' }, { type: 'advance', orderId, event: 'arrive' },
+  ] as const) {
+    const result = safeApplyAction(working, action, now);
+    assert.equal(result.result.ok, true);
+    working = result.state;
+  }
+  return { ...fixture, state: working };
+}
+
+test('سجل الاستلام يربط المطابقة بقيد واحد ويمنع التجاوز وتكرار الإغلاق', () => {
+  const fixture = deliveredGuidedOrder();
+  const { orderId } = fixture;
+  const request = { type: 'recordReceipt', orderId, input: { outcome: 'match', observedQuantity: 4, acceptedQuantity: 4, note: '' } } as const;
+  const premature = readyGuidedOrder();
+  assert.equal(safeApplyAction(premature.state, { ...request, orderId: premature.orderId }, now).result.ok, false);
+  assert.equal(safeApplyAction(fixture.state, { type: 'advance', orderId, event: 'confirm' }, now).result.ok, false);
+  assert.equal(safeApplyAction(fixture.state, { ...request, input: { ...request.input, observedQuantity: 3 } }, now).result.ok, false);
+  const result = safeApplyAction(fixture.state, request, now);
+  assert.equal(result.result.ok, true);
+  assert.equal(result.state.orders[0].status, 'confirmed');
+  assert.equal(result.state.orders[0].receipt?.observedQuantity, 4);
+  assert.equal(result.state.ledger.length, 1);
+  assert.equal(result.state.ledger[0].net, 855);
+  assert.equal(isValidStoredState(result.state), true);
+  assert.equal(safeApplyAction(result.state, request, now).result.ok, false);
+});
+
+test('يحفظ الرفض الجزئي مع البلاغ دون قيد أو إعادة الكمية للمخزون', () => {
+  const fixture = deliveredGuidedOrder();
+  const result = safeApplyAction(fixture.state, {
+    type: 'recordReceipt', orderId: fixture.orderId,
+    input: { outcome: 'dispute', observedQuantity: 4, acceptedQuantity: 3.5, note: 'عدم مطابقة افتراضي' },
+  }, now);
+  assert.equal(result.result.ok, true);
+  assert.equal(result.state.orders[0].status, 'disputed');
+  assert.equal(result.state.orders[0].receipt?.acceptedQuantity, 3.5);
+  assert.equal(result.state.ledger.length, 0);
+  assert.equal(result.state.listings.at(-1)?.quantity, 3);
+  assert.equal(isValidStoredState(result.state), true);
+});

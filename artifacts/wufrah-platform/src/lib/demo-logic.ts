@@ -1,3 +1,4 @@
+import { validReceiptInput } from './receipt.ts';
 import { validListingPhoto } from './listing-photo.ts';
 import type {
   ActionResult, Checklist, Crop, DemoAction, DemoState, Destination,
@@ -494,6 +495,23 @@ export function applyAction(state: DemoState, action: DemoAction, realNow: Date 
         listings: base.listings.map(item => item.id === listing.id ? { ...item, quantity: fromMilli(toMilli(item.quantity) + toMilli(order.quantity)) } : item),
       });
     }
+    case 'recordReceipt': {
+      const order = base.orders.find(item => item.id === action.orderId);
+      if (!order || order.status !== 'delivered' || order.receipt)
+        return failure(base, 'يُسجل الاستلام مرة واحدة بعد الوصول.');
+      if (!validReceiptInput(action.input, order.quantity))
+        return failure(base, 'راجع الكمية المقاسة والمقبولة وسبب البلاغ. المطابقة الكاملة تتطلب تطابق الكميات.');
+      const receipt = {
+        outcome: action.input.outcome, observedQuantity: action.input.observedQuantity,
+        acceptedQuantity: action.input.acceptedQuantity, note: action.input.note.trim(),
+        mode: 'simulation' as const, recordedAt: stamp,
+      };
+      const carryingReceipt = replaceOrder(base, order.id, { receipt });
+      const outcome = applyAction(carryingReceipt, receipt.outcome === 'match'
+        ? { type: 'advance', orderId: order.id, event: 'confirm' }
+        : { type: 'dispute', orderId: order.id, issue: receipt.note }, realNow);
+      return outcome.result.ok ? outcome : failure(base, outcome.result.error);
+    }
     case 'advance': {
       const order = base.orders.find(item => item.id === action.orderId);
       if (!order) return failure(base, 'الطلب غير موجود.');
@@ -508,6 +526,7 @@ export function applyAction(state: DemoState, action: DemoAction, realNow: Date 
         return success(replaceOrder(base, order.id, { status: 'delivered', deliveredAt: stamp }));
       }
       if (action.event === 'confirm') {
+        if (order.guided && order.receipt?.outcome !== 'match') return failure(base, 'سجّل الاستلام والكمية الفعلية قبل المطابقة.');
         if (order.status !== 'delivered' || !truckOk) return failure(base, 'لا يمكن تأكيد المطابقة قبل تسجيل الوصول وحجز الشاحنة أو تكرارها.');
         if (base.ledger.some(entry => entry.orderId === order.id)) return failure(base, 'سبق تسجيل عمولة لهذا الطلب.');
         if (!validQuantity(order.quantity, MIN_OFFER_QUANTITY) || !validOfferPrice(order.route, order.price)) return failure(base, 'بيانات قيمة الطلب غير صالحة.');
@@ -529,6 +548,7 @@ export function applyAction(state: DemoState, action: DemoAction, realNow: Date 
       const order = base.orders.find(item => item.id === action.orderId);
       if (!order) return failure(base, 'الطلب غير موجود.');
       if (order.status !== 'delivered') return failure(base, 'بلاغ عدم المطابقة يُسجَّل بعد الوصول وقبل تأكيد المطابقة فقط.');
+      if (order.guided && order.receipt?.outcome !== 'dispute') return failure(base, 'سجّل وزن الاستلام والكمية المرفوضة مع البلاغ.');
       const issue = typeof action.issue === 'string' ? action.issue.trim() : '';
       if (issue.length < 3 || issue.length > 300) return failure(base, 'اكتب وصفاً لعدم المطابقة من 3 إلى 300 حرف.');
       // لا يُنشأ قيد مالي؛ حل النزاع يتم خارج النموذج.

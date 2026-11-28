@@ -76,7 +76,15 @@ export interface Offer {
   decidedAt?: string;
 }
 export type OrderStatus = 'accepted' | 'in_transit' | 'delivered' | 'confirmed' | 'disputed' | 'cancelled';
+export interface ReceiptInput {
+  outcome: 'match' | 'dispute';
+  observedQuantity: number;
+  acceptedQuantity: number;
+  note: string;
+}
+export interface Receipt extends ReceiptInput { recordedAt: string; mode: 'simulation'; }
 export interface Order {
+  receipt?: Receipt;
   guided?: true;
   preparedAt?: string;
   id: string;
@@ -123,6 +131,7 @@ export type DemoAction =
   | { type: 'book'; orderId: string; truckId: string }
   | { type: 'cancel'; orderId: string }
   | { type: 'advance'; orderId: string; event: 'start' | 'arrive' | 'confirm' }
+  | { type: 'recordReceipt'; orderId: string; input: ReceiptInput }
   | { type: 'dispute'; orderId: string; issue: string }
   | { type: 'advanceClock'; hours: number }
   | { type: 'reset' };

@@ -78,7 +78,8 @@ export function DemoProvider({ children, isolatedState, fixedNow }: { children: 
       const previous = snapshot.current.state;
       const hasExtension = (state: DemoState) => Boolean(state.farmProfile ||
         state.listings.some(item => item.photo || item.passport?.storageChanged) ||
-        state.offers.some(item => item.origin || item.acceptedQuantity !== undefined));
+        state.offers.some(item => item.origin || item.acceptedQuantity !== undefined) ||
+        state.orders.some(item => item.guided || item.preparedAt || item.receipt));
       const addedFirstExtension = !hasExtension(previous) && hasExtension(outcome.state);
       if (addedFirstExtension && actual !== null) {
         window.localStorage.setItem(`${STORAGE_KEY}.before-p3-plus.${Date.now()}.${crypto.randomUUID()}`, actual);

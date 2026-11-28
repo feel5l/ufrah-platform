@@ -4,6 +4,7 @@ import { SaudiPanelPhoto } from '@/components/saudi-photos';
 import { ArrowLeft, Check, CircleDollarSign, ClipboardList, Package, Truck, Wallet } from 'lucide-react';
 import { Link, useSearch } from 'wouter';
 import { farmJourneyHref } from '@/lib/farm-journey';
+import { ReceiptForm } from '@/components/receipt-form';
 import { Button, Metric, PageHeading, SectionTitle } from '@/components/demo-ui';
 import { useDemo } from '@/lib/demo-context';
 import { remainingCapacity } from '@/lib/demo-logic';
@@ -113,9 +114,13 @@ export function LogisticsPage() {
               {order.guided && order.status === 'accepted' && order.truckId && !order.preparedAt && <Button disabled={held} onClick={() => act({ type: 'prepare', orderId: order.id }, 'سُجّل تجهيز الشحنة.')}>تجهيز الشحنة</Button>}
               {order.status === 'accepted' && order.truckId && (!order.guided || order.preparedAt) && <Button type="button" disabled={held} onClick={() => act({ type: 'advance', orderId: order.id, event: 'start' }, 'تم تسجيل بدء النقل في المحاكاة.')} className="lw-action-button" testId={`start-${order.id}`}>بدء النقل التجريبي</Button>}
               {order.status === 'in_transit' && <Button type="button" disabled={held} onClick={() => act({ type: 'advance', orderId: order.id, event: 'arrive' }, 'تم تسجيل الوصول في المحاكاة.')} className="lw-action-button" testId={`arrive-${order.id}`}>تسجيل الوصول التجريبي</Button>}
-              {order.status === 'delivered' && <Button type="button" onClick={() => act({ type: 'advance', orderId: order.id, event: 'confirm' }, order.price === 0 ? 'تم تأكيد المطابقة التجريبية لتسليم دون مقابل، دون إضافة قيد مالي.' : 'تم تأكيد المطابقة في المحاكاة.')} className="lw-action-button" testId={`confirm-${order.id}`}>تأكيد المطابقة التجريبية</Button>}
-              {order.status === 'delivered' && <Button type="button" variant="outline" onClick={() => { const issue = window.prompt('صف عدم المطابقة باختصار (مثال: نسبة عفن أعلى من المعلن). لن يُنشأ قيد مالي، ويُحتسب البلاغ في مؤشر التجربة.'); if (issue !== null) act({ type: 'dispute', orderId: order.id, issue }, 'سُجّل بلاغ عدم المطابقة في المحاكاة دون قيد مالي.'); }} className="lw-action-button lw-cancel-button" testId={`dispute-${order.id}`}>بلاغ عدم مطابقة</Button>}
+              {order.guided && order.status === 'delivered' && <ReceiptForm order={order} held={held}/>}
+              {!order.guided && order.status === 'delivered' && <Button type="button" onClick={() => act({ type: 'advance', orderId: order.id, event: 'confirm' }, order.price === 0 ? 'تم تأكيد المطابقة التجريبية لتسليم دون مقابل، دون إضافة قيد مالي.' : 'تم تأكيد المطابقة في المحاكاة.')} className="lw-action-button" testId={`confirm-${order.id}`}>تأكيد المطابقة التجريبية</Button>}
+              {!order.guided && order.status === 'delivered' && <Button type="button" variant="outline" onClick={() => { const issue = window.prompt('صف عدم المطابقة باختصار (مثال: نسبة عفن أعلى من المعلن). لن يُنشأ قيد مالي، ويُحتسب البلاغ في مؤشر التجربة.'); if (issue !== null) act({ type: 'dispute', orderId: order.id, issue }, 'سُجّل بلاغ عدم المطابقة في المحاكاة دون قيد مالي.'); }} className="lw-action-button lw-cancel-button" testId={`dispute-${order.id}`}>بلاغ عدم مطابقة</Button>}
               {order.status === 'disputed' && <p className="dispute-note" data-testid={`dispute-note-${order.id}`}>بلاغ مسجّل: {order.issue}. لا قيد مالي؛ الحل خارج النموذج.</p>}
+              {order.receipt && <p data-testid={`receipt-summary-${order.id}`}>
+                الاستلام التجريبي: {quantity.format(order.receipt.observedQuantity)} طن مرصودة · {quantity.format(order.receipt.acceptedQuantity)} طن مقبولة · {quantity.format(order.receipt.observedQuantity - order.receipt.acceptedQuantity)} طن مرفوضة.
+              </p>}
               {order.status === 'confirmed' && <p className="lw-action-complete"><Check size={16} /> اكتملت مراحل الطلب في المحاكاة.</p>}
               {order.status === 'accepted' && <Button type="button" variant="outline" onClick={() => { if (window.confirm('إلغاء هذا الطلب قبل بدء النقل سيعيد كميته إلى المخزون ويحرر حجزه إن وجد. هل تريد المتابعة؟')) act({ type: 'cancel', orderId: order.id }, 'أُلغي الطلب وعادت كميته وسعته المحجوزة في المحاكاة.'); }} className="lw-action-button lw-cancel-button" testId={`cancel-${order.id}`}>إلغاء الطلب قبل النقل</Button>}
               {order.status === 'cancelled' && <p className="lw-action-hint">أُلغي الطلب قبل النقل، وأعيدت كميته وسعة حجزه إلى المحاكاة.</p>}

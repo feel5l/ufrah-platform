@@ -55,7 +55,8 @@ export function safeApplyAction(state: DemoState, action: DemoAction, realNow: D
   const listingId = 'listingId' in action ? action.listingId : order?.listingId ?? offer?.listingId;
   const listing = base.listings.find(l => l.id === listingId);
   const needsGate = action.type === 'offer' || (action.type === 'decide' && action.decision === 'accept') ||
-    action.type === 'book' || action.type === 'prepare' || action.type === 'advance';
+    action.type === 'book' || action.type === 'prepare' || action.type === 'advance' ||
+    (action.type === 'recordReceipt' && action.input?.outcome === 'match');
   if (needsGate && listing) {
     const decision = evaluateCascade(listing, now);
     const routeChanged = Boolean(order && order.route !== decision.route);

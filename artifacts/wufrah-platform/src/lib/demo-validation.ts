@@ -1,5 +1,6 @@
 import { CHECKLIST_ITEMS, gradeFromChecklist, harvestInstant, isZeroPriceRoute, listingPlan, MAX_CLOCK_OFFSET_MINUTES } from './demo-logic.ts';
 import { validPassport } from './cascade-engine.ts';
+import { validReceiptInput } from './receipt.ts';
 import { validListingPhoto } from './listing-photo.ts';
 import { validCosts } from './economics.ts';
 import type { Checklist, DemoState, Destination, FarmProfile, LedgerEntry, Listing, Offer, Order, RouteChange, Truck } from './demo-types';
@@ -93,6 +94,13 @@ function isOffer(value: unknown): value is Offer {
 function isOrder(value: unknown): value is Order {
   if (!record(value)) return false;
   if (value.guided !== undefined && value.guided !== true) return false;
+  if (value.guided && (value.status === 'confirmed' || value.status === 'disputed') && value.receipt === undefined) return false;
+  if (value.receipt !== undefined) {
+    const receipt = value.receipt;
+    if (!record(receipt) || !finite(value.quantity) || !validReceiptInput(receipt, value.quantity) ||
+        receipt.mode !== 'simulation' || !timestamp(receipt.recordedAt) || receipt.recordedAt !== value.closedAt ||
+        (receipt.outcome === 'match' ? value.status !== 'confirmed' : value.status !== 'disputed' || receipt.note !== value.issue)) return false;
+  }
   if (value.guided && value.startedAt !== undefined && !timestamp(value.preparedAt)) return false;
   if (value.preparedAt !== undefined && (!timestamp(value.preparedAt) || !text(value.truckId))) return false;
   if (['in_transit', 'delivered', 'confirmed', 'disputed'].includes(String(value.status)) && !timestamp(value.startedAt)) return false;
