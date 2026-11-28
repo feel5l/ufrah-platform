@@ -2,7 +2,7 @@ import { CHECKLIST_ITEMS, gradeFromChecklist, harvestInstant, isZeroPriceRoute, 
 import { validPassport } from './cascade-engine.ts';
 import { validReceiptInput } from './receipt.ts';
 import { validListingPhoto } from './listing-photo.ts';
-import { validCosts } from './economics.ts';
+import { settlementAmounts, validCosts } from './economics.ts';
 import type { Checklist, DemoState, Destination, FarmProfile, LedgerEntry, Listing, Offer, Order, RouteChange, Truck } from './demo-types';
 
 // This validates a local snapshot for consistency; it is not an authenticity or security check.
@@ -225,9 +225,7 @@ export function isValidStoredState(value: unknown): value is DemoState {
   for (const entry of value.ledger) {
     const order = orders.get(entry.orderId);
     if (!order || order.status !== 'confirmed' || isZeroPriceRoute(order.route) || ledgerOrders.has(entry.orderId)) return false;
-    const rawCents = order.quantity * order.price * 100;
-    const grossCents = Math.round(rawCents + Number.EPSILON * Math.abs(rawCents));
-    const commissionCents = Math.round(grossCents / 20);
+    const { grossCents, commissionCents } = settlementAmounts(order.quantity, order.price);
     if (entry.gross !== grossCents / 100 || entry.commission !== commissionCents / 100 ||
         entry.net !== (grossCents - commissionCents) / 100) return false;
     ledgerOrders.add(entry.orderId);

@@ -82,7 +82,7 @@ export function csvCell(value: unknown): string {
   if (typeof value !== 'number' && /^(?:[=+\-@\t\r\n]|[\s\uFEFF]+[=+\-@])/.test(text)) text = `'${text}`;
   return `"${text.replace(/"/g, '""')}"`;
 }
-function toCsv(header: string[], rows: unknown[][]): string {
+export function toCsv(header: string[], rows: unknown[][]): string {
   // BOM لضمان عرض العربية بشكل صحيح في Excel.
   return '\uFEFF' + [header, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }

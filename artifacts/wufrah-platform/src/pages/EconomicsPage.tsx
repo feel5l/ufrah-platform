@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'wouter';
+import { Link, useLocation, useSearch } from 'wouter';
+import { farmJourneyHref } from '@/lib/farm-journey';
 import { useDemo } from '../lib/demo-context';
 import { calculateEconomics } from '../lib/economics';
 import { COST_KEYS, EMPTY_COSTS, type CostInput } from '../lib/competition-types';
@@ -16,7 +17,8 @@ const toStrs = (c: CostInput): Strs => Object.fromEntries(COST_KEYS.map(k => [k,
 
 export default function EconomicsPage() {
   const demo = useDemo();
-  const [orderId, setOrderId] = useState(demo.orders[0]?.id ?? '');
+  const orderId = new URLSearchParams(useSearch()).get('order') ?? demo.orders[0]?.id ?? '';
+  const [, navigate] = useLocation();
   const order = demo.orders.find(o => o.id === orderId);
   const [vals, setVals] = useState<Strs>(toStrs(EMPTY_COSTS));
   const [source, setSource] = useState<CostInput['source']>('entered');
@@ -51,12 +53,12 @@ export default function EconomicsPage() {
     <p className="cp-note">الحقل الفارغ يعني تكلفة مجهولة وليس صفرًا. لا يُحسب صافٍ ولا يُدعى ربح ما لم تكتمل كل التكاليف. أدخل صفرًا فقط إذا كانت التكلفة فعلًا صفرًا.</p>
     <div className="panel cp-pick">
       <label htmlFor="ec-order">الطلب
-        <select id="ec-order" data-testid="select-order" value={orderId} onChange={e => setOrderId(e.target.value)}>
-          {!demo.orders.length && <option value="">لا طلبات</option>}
+        <select id="ec-order" data-testid="select-order" value={orderId} onChange={e => navigate(`/economics?order=${encodeURIComponent(e.target.value)}`)}>
+          {!order && <option value={orderId}>لا يوجد طلب مطابق</option>}
           {demo.orders.map(o => <option key={o.id} value={o.id}>{o.crop} — {o.quantity} طن — {o.status} — {o.id}</option>)}
         </select>
       </label>
-      <div className="cp-links"><Link href="/wallet">المحفظة</Link><Link href="/logistics">النقل</Link><Link href="/marketplace">سوق الفوائض</Link><Link href="/impact">الأثر</Link></div>
+      <div className="cp-links">{order && <Link href={farmJourneyHref(order.listingId, order.id)}>العودة إلى تسوية الدفعة</Link>}<Link href="/wallet">المحفظة</Link><Link href="/logistics">النقل</Link><Link href="/marketplace">سوق الفوائض</Link><Link href="/impact">الأثر</Link></div>
     </div>
     {!order ? <div className="panel">لا يوجد طلب. تنشأ الطلبات عند قبول المزارع لعرض من <Link href="/farm" className="text-link">المزرعة</Link>.</div> : <>
       <div className="cp-grid">

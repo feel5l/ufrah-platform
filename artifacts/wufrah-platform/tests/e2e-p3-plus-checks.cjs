@@ -250,6 +250,38 @@ async function guidedListing(browser, origin, log) {
     assert.deepEqual([closed.ledger[0].gross, closed.ledger[0].commission, closed.ledger[0].net], [900, 45, 855]);
     assert.equal(await orderCard.getByRole('button', { name: 'تسجيل الاستلام التجريبي' }).count(), 0);
     log('P3+ يقبل الاستلام عند تطابق الوزن ويغلق الطلب بقيد تجريبي واحد');
+    await orderCard.getByRole('link', { name: 'العودة إلى رحلة الدفعة' }).click();
+    const settlement = page.getByTestId(`settlement-${orderId}`);
+    assert.match(await settlement.getByTestId(`operating-net-${orderId}`).innerText(), /التكاليف ناقصة/);
+    await settlement.getByRole('link', { name: 'اقتصاديات الطلب' }).click();
+    assert.equal(new URL(page.url()).searchParams.get('order'), orderId);
+    for (const name of ['transport', 'sorting', 'packaging', 'cooling', 'storage', 'fees', 'other']) {
+      await page.getByTestId(`input-cost-${name}`).fill(name === 'transport' ? '100' : '0');
+    }
+    await page.getByTestId('button-save-costs').click();
+    await page.getByText('حُفظت التكاليف محليًا.').waitFor();
+    await page.getByRole('link', { name: 'العودة إلى تسوية الدفعة' }).click();
+    assert.match(await settlement.getByTestId(`operating-net-${orderId}`).innerText(), /٧٥٥|755/);
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'تصدير تسوية الدفعة (CSV)' }).click(),
+    ]);
+    const csv = require('node:fs').readFileSync(await download.path());
+    assert.deepEqual([...csv.slice(0, 3)], [0xef, 0xbb, 0xbf]);
+    assert.match(csv.toString('utf8'), /"900","45","855","755","محاكاة"/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    log('P3+ تقرير الدفعة يحسب 900 ناقص 45 ثم 100، ويصدر صافي 755 في ملف CSV عربي');
+
+    const beforeJudge = await page.evaluate(key => localStorage.getItem(key), key);
+    await page.goto(origin + '/judge');
+    await page.getByText('مزرعة التحكيم الافتراضية · القصيم').waitFor();
+    for (let step = 0; step < 4; step++) {
+      await page.getByTestId('judge-next').click();
+      await page.getByTestId('judge-step').filter({ hasText: `${step + 2} من 10` }).waitFor();
+    }
+    assert.match(await page.getByTestId('judge-receipt').innerText(), /4 طن مرصودة/);
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), key), beforeJudge);
+    log('P3+ يعرض التحكيم ملف المزرعة والاستلام ويترك بيانات الرحلة التشغيلية معزولة');
 
     const disputeContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ar-SA' });
     try {

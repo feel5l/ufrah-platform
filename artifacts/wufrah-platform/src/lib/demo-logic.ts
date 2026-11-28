@@ -1,3 +1,4 @@
+import { settlementAmounts } from './economics.ts';
 import { validReceiptInput } from './receipt.ts';
 import { validListingPhoto } from './listing-photo.ts';
 import type {
@@ -533,8 +534,7 @@ export function applyAction(state: DemoState, action: DemoAction, realNow: Date 
         const closed = replaceOrder(base, order.id, { status: 'confirmed', closedAt: stamp });
         // التبرع والتحويل الحيوي تسليم دون مقابل: لا حركة مالية ولا عمولة حتى بقيمة صفر.
         if (isZeroPriceRoute(order.route)) return success(closed);
-        const grossCents = Math.round(order.quantity * order.price * 100 + Number.EPSILON * Math.abs(order.quantity * order.price * 100));
-        const commissionCents = Math.round(grossCents / 20); // 5٪ من الإجمالي بعد تقريبه للهللة.
+        const { grossCents, commissionCents } = settlementAmounts(order.quantity, order.price);
         const entry = {
           id: issueId('DEMO-LEDGER', new Set(base.ledger.map(item => item.id))),
           orderId: order.id, gross: grossCents / 100, commission: commissionCents / 100,

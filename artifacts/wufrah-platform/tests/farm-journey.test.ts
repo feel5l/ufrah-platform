@@ -3,6 +3,8 @@ import test from 'node:test';
 import { makeBackup, parseBackup } from '../src/lib/backup.ts';
 import { initialState, remainingCapacity } from '../src/lib/demo-logic.ts';
 import { getFarmJourney } from '../src/lib/farm-journey.ts';
+import { calculateEconomics } from '../src/lib/economics.ts';
+import { EMPTY_COSTS } from '../src/lib/competition-types.ts';
 import { isValidStoredState } from '../src/lib/demo-validation.ts';
 import { safeApplyAction } from '../src/lib/safe-actions.ts';
 
@@ -194,4 +196,35 @@ test('يحفظ الرفض الجزئي مع البلاغ دون قيد أو إع
   assert.equal(result.state.ledger.length, 0);
   assert.equal(result.state.listings.at(-1)?.quantity, 3);
   assert.equal(isValidStoredState(result.state), true);
+});
+
+test('يتطابق تقريب نصف الهللة بين قيد الطلب وحساب الاقتصاد', () => {
+  const quote = calculateEconomics(1.005, 1, EMPTY_COSTS);
+  assert.equal(quote.gross, 1.01);
+});
+
+test('يفصل تقرير الدفعة المتبقي والاستلام والقيد والصافي بعد التكاليف', async () => {
+  const { exportBatchSettlement, getBatchSettlement } = await import('../src/lib/batch-settlement.ts');
+  const fixture = deliveredGuidedOrder();
+  const orderId = fixture.orderId;
+  const closed = safeApplyAction(fixture.state, {
+    type: 'recordReceipt', orderId, input: { outcome: 'match', observedQuantity: 4, acceptedQuantity: 4, note: '' },
+  }, now).state;
+  const awaitingCosts = getBatchSettlement(closed, fixture.listingId)!;
+  assert.equal(awaitingCosts.impact.confirmedTons, 4);
+  assert.equal(awaitingCosts.impact.remainingTons, 3);
+  assert.equal(awaitingCosts.impact.netAfterCosts, null);
+  const costed = safeApplyAction(closed, {
+    type: 'costs', orderId, data: {
+      ...EMPTY_COSTS, transport: 100, sorting: 0, packaging: 0, cooling: 0, storage: 0, fees: 0, other: 0,
+    },
+  }, now).state;
+  const settled = getBatchSettlement(costed, fixture.listingId)!;
+  assert.equal(settled.lines[0].ledger?.net, 855);
+  assert.equal(settled.lines[0].operationalNet, 755);
+  assert.equal(settled.impact.netAfterCosts, 755);
+  assert.equal(settled.impact.avoidedWaste, null);
+  const csv = exportBatchSettlement({ ...settled, listing: { ...settled.listing, farm: '=1+1' } });
+  assert.deepEqual([...new TextEncoder().encode(csv).slice(0, 3)], [0xef, 0xbb, 0xbf]);
+  assert.ok(csv.includes(`"'=1+1"`));
 });

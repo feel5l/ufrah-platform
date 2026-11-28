@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearch } from 'wouter';
+import { BatchSettlement } from '@/components/batch-settlement';
 import { Button } from '@/components/demo-ui';
 import type { Offer } from '@/lib/demo-types';
 import { useDemo } from '@/lib/demo-context';
@@ -85,6 +86,7 @@ export default function FarmJourneyPage() {
         </li>)}</ul> : <p>تظهر الطلبات هنا بعد قبول العروض.</p>}
         {order && <Link className="btn outline" href={`/logistics?order=${encodeURIComponent(order.id)}`}>متابعة الطلب <bdi>{order.id}</bdi></Link>}
       </section>
+      <BatchSettlement listingId={listingId} orderId={order?.id}/>
     </>}
   </div>;
 }

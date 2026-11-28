@@ -77,6 +77,7 @@ export default function JudgePage() {
     <section className="jg-stage" aria-label={`محتوى اللقطة: ${s.title}`}>
       {step === 0 && <div className="jg-split">
         <dl className="jg-kv">
+          <div><dt>ملف المزرعة التجريبي</dt><dd>{snap.farmProfile?.name} · {snap.farmProfile?.region}</dd></div>
           <div><dt>المشكلة</dt><dd>تأخر إيجاد جهة مناسبة قد يُفقد الفائض قيمته.</dd></div>
           <div><dt>الفرضية</dt><dd>التنسيق المفسّر قد يقلل زمن المطابقة ويحسن العائد والاستفادة الفعلية؛ غير مثبت ميدانيًا.</dd></div>
           <div><dt>الابتكار</dt><dd>شلال زمني يبدأ من القطف، وجواز دفعة يُظهر النواقص بدل افتراضها، وإعادة تقييم قبل كل خطوة.</dd></div>
@@ -98,10 +99,12 @@ export default function JudgePage() {
         <div><span>الأصل</span><b>{listing.originalQuantity}</b><small>طن</small></div>
         <div className="on"><span>مقبول</span><b>{order?.quantity ?? 0}</b><small>طن</small></div>
         <div><span>الباقي</span><b>{listing.quantity}</b><small>طن</small></div>
-        <p>العروض: {snap.offers.map(o => `${o.quantity} طن (${o.status === 'accepted' ? 'مقبول' : o.status === 'expired' ? 'منتهٍ' : o.status === 'rejected' ? 'مرفوض' : 'معلّق'})`).join('، ')}</p>
+        <p>العروض: {snap.offers.map(o => `${o.quantity} طن (${o.status === 'accepted' ? `مقبول ${o.acceptedQuantity ?? o.quantity} طن` : o.status === 'expired' ? 'منتهٍ' : o.status === 'rejected' ? 'مرفوض' : 'معلّق'})`).join('، ')}</p>
       </div>}
 
       {(step === 3 || step === 4) && order && <dl className="jg-kv">
+        <div><dt>تجهيز الشحنة</dt><dd>{order.preparedAt ? 'تم التجهيز' : 'بانتظار التجهيز'}</dd></div>
+        {order.receipt && <div><dt>الاستلام التجريبي</dt><dd data-testid="judge-receipt">{order.receipt.observedQuantity} طن مرصودة · {order.receipt.acceptedQuantity} طن مطابقة</dd></div>}
         <div><dt>حالة الطلب</dt><dd>{ORDER[order.status]}</dd></div>
         <div><dt>الشاحنة</dt><dd>{snap.trucks.find(t => t.id === order.truckId)?.name ?? 'غير محجوزة'}</dd></div>
         <div><dt>مراجعة</dt><dd>{snap.reviews?.[order.id]?.reason ?? 'لا مراجعة معلقة'}</dd></div>
