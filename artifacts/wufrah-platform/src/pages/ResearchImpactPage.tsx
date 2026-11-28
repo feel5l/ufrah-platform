@@ -13,7 +13,7 @@ export default function ResearchImpactPage() {
   const r = researchImpact(demo);
   const simulated = demo.listings.length - r.fieldRecords;
   const axes: { title: string; note: string; rows: [string, string][] }[] = [
-    { title: 'زراعي', note: 'مراحل لنفس الكمية؛ لا تُجمع.', rows: [['مدرج متبقٍ', n(r.remainingTons, ' طن')], ['مقبول', n(r.acceptedTons, ' طن')], ['مستلم', n(r.receivedTons, ' طن')], ['مؤكد', n(r.confirmedTons, ' طن')], ['محل بلاغ', n(r.disputedTons, ' طن')], ['وصل للتبرع / الحيوي', `${r.reachedDonation} / ${r.reachedBio}`]] },
+    { title: 'زراعي', note: 'مراحل لنفس الكمية؛ لا تُجمع.', rows: [['مدرج متبقٍ', n(r.remainingTons, ' طن')], ['مقبول', n(r.acceptedTons, ' طن')], ['استلام مرصود', n(r.receivedTons, ' طن')], ['وزن الطلبات الواصلة دون رصد', n(r.arrivalWithoutReceiptTons, ' طن')], ['رفض مرصود', n(r.rejectedTons, ' طن')], ['مؤكد', n(r.confirmedTons, ' طن')], ['محل بلاغ', n(r.disputedTons, ' طن')], ['وصل للتبرع / الحيوي', `${r.reachedDonation} / ${r.reachedBio}`]] },
     { title: 'اقتصادي', note: 'الصافي بعد التكاليف يظهر فقط إذا اكتملت تكاليف كل طلب مؤكد.', rows: [['صافي بعد التكاليف', n(r.netAfterCosts, ' ر.س')], ['صافي للطن (قبل النقل)', n(r.netPerTon, ' ر.س')], ['استخدام سعة النقل', pct(r.capacityUse)], ['متوسط / وسيط زمن المطابقة', `${n(r.matchHoursAverage, ' س')} / ${n(r.matchHoursMedian, ' س')}`]] },
     { title: 'اجتماعي', note: 'حالات تنسيق محلية، لا عدد مستفيدين.', rows: [['حصة الاستخدام البشري', pct(r.humanShare)], ['دفعات طوبقت', pct(r.matchedListingRate)], ['نسبة البلاغات', pct(r.disputeRate)], ['تسليمات مغلقة', String(r.closedDeliveries)]] },
     { title: 'بيئي', note: 'غير متاح دون خط أساس واستخدام فعلي ومعاملات موثقة.', rows: [['هدر متجنب', n(r.avoidedWaste)], ['مياه موفرة', n(r.savedWater)], ['انبعاثات متجنبة', n(r.avoidedEmissions)]] },
@@ -32,7 +32,7 @@ export default function ResearchImpactPage() {
   return <div className="cp">
     <PageHeading eyebrow="تقرير بحثي محلي" title="الأثر وحدوده"><Button testId="button-export-research" onClick={exportJson}>تصدير JSON</Button></PageHeading>
     <p className="cp-note">{r.limitation}</p>
-    <section className="panel"><SectionTitle title="توزيع الأوزان المؤكدة حسب المسار" subtitle="الأوزان المرفوضة فعليًا غير متاحة؛ البلاغ لا يساوي رفض كامل الحمولة."/><dl className="cp-kv">{Object.entries(r.confirmedRoutes).map(([route, tons]) => <div key={route}><dt>{route}</dt><dd>{n(tons, ' طن')}</dd></div>)}</dl></section>
+    <section className="panel"><SectionTitle title="توزيع الأوزان المؤكدة حسب المسار" subtitle="الرفض المرصود يُحسب من سجل الاستلام التجريبي. لا يفترض البلاغ رفض كامل الحمولة."/><dl className="cp-kv">{Object.entries(r.confirmedRoutes).map(([route, tons]) => <div key={route}><dt>{route}</dt><dd>{n(tons, ' طن')}</dd></div>)}</dl></section>
     <section className="panel">
       <SectionTitle title="تصنيف السجلات"/>
       <dl className="cp-kv"><div><dt>دفعات محاكاة</dt><dd>{simulated}</dd></div><div><dt>دفعات بإقرار ميداني</dt><dd>{r.fieldRecords}</dd></div></dl>

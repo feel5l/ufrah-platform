@@ -82,7 +82,11 @@ export function DemoProvider({ children, isolatedState, fixedNow }: { children: 
         state.orders.some(item => item.guided || item.preparedAt || item.receipt));
       const addedFirstExtension = !hasExtension(previous) && hasExtension(outcome.state);
       if (addedFirstExtension && actual !== null) {
-        window.localStorage.setItem(`${STORAGE_KEY}.before-p3-plus.${Date.now()}.${crypto.randomUUID()}`, actual);
+        const prefix = `${STORAGE_KEY}.before-p3-plus.`;
+        const alreadySaved = Object.keys(window.localStorage).some(
+          key => key.startsWith(prefix) && window.localStorage.getItem(key) === actual,
+        );
+        if (!alreadySaved) window.localStorage.setItem(`${prefix}${Date.now()}.${crypto.randomUUID()}`, actual);
       }
       window.localStorage.setItem(STORAGE_KEY, raw);
       const next: StorageSnapshot = { state: outcome.state, raw, blocked: false };

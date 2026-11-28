@@ -61,6 +61,9 @@ export default function EconomicsPage() {
       <div className="cp-links">{order && <Link href={farmJourneyHref(order.listingId, order.id)}>العودة إلى تسوية الدفعة</Link>}<Link href="/wallet">المحفظة</Link><Link href="/logistics">النقل</Link><Link href="/marketplace">سوق الفوائض</Link><Link href="/impact">الأثر</Link></div>
     </div>
     {!order ? <div className="panel">لا يوجد طلب. تنشأ الطلبات عند قبول المزارع لعرض من <Link href="/farm" className="text-link">المزرعة</Link>.</div> : <>
+      {order.status !== 'confirmed' && <p className="cp-note">
+        تقدير افتراضي لقيمة الطلب وتكاليفه. الطلب غير مؤكد ولم يُنشأ له قيد مالي.
+      </p>}
       <div className="cp-grid">
         <section className="panel">
           <SectionTitle title="تكاليف الطلب" subtitle={`${order.quantity} طن × ${order.price} ر.س — ${order.route}`}/>

@@ -84,7 +84,8 @@ function isOffer(value: unknown): value is Offer {
       toMilli(value.acceptedQuantity) >= toMilli(value.quantity))) return false;
   const origin = value.origin;
   if (origin !== undefined && (!record(origin) || !text(origin.id) || !text(origin.name) ||
-      !text(origin.reference) || !['manual', 'scenario'].includes(String(origin.source)))) return false;
+      !text(origin.reference) || !finite(origin.transportHours) || origin.transportHours < 0 ||
+      origin.transportHours > 720 || !['manual', 'scenario'].includes(String(origin.source)))) return false;
   return text(value.id) && text(value.listingId) && member(crops, value.crop) && member(routes, value.route) &&
     quantity(value.quantity, 0.001) && price(value.route as Destination, value.price) &&
     member(offerKinds, value.kind) && (!isZeroPriceRoute(value.route as Destination) || value.kind === 'purchase') &&
@@ -200,7 +201,7 @@ export function isValidStoredState(value: unknown): value is DemoState {
         offer.price !== order.price || (offer.acceptedQuantity ?? offer.quantity) !== order.quantity) return false;
     orderedOffers.add(order.offerId);
 
-    if (order.guided && !listing.farmId) return false;
+    if (Boolean(order.guided) !== Boolean(listing.farmId)) return false;
     if (order.truckId !== undefined && !trucks.has(order.truckId)) return false;
     if (order.status !== 'accepted' && order.status !== 'cancelled' && !order.truckId) return false;
     if (order.status !== 'cancelled') {

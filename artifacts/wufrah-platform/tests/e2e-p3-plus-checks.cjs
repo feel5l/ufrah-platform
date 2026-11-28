@@ -63,7 +63,21 @@ async function farmWorkspace(browser, origin, log) {
     await page.getByRole('button', { name: 'بدء تجربة المزارع' }).click();
     await page.getByLabel('اسم المزرعة').fill('مزرعة الاختبار');
     await page.getByLabel('منطقة المزرعة').fill('القصيم');
-    await page.getByRole('button', { name: 'حفظ ملف المزرعة' }).click();
+    await page.evaluate(key => {
+      const save = Storage.prototype.setItem;
+      let failedWrites = 0;
+      Storage.prototype.setItem = function(name, value) {
+        if (name === key && failedWrites++ < 2) throw new DOMException('blocked', 'QuotaExceededError');
+        return save.call(this, name, value);
+      };
+    }, key);
+    const saveProfile = page.getByRole('button', { name: 'حفظ ملف المزرعة' });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await saveProfile.click();
+      await page.getByRole('alert').filter({ hasText: 'تعذّر حفظ التغيير' }).waitFor();
+      assert.equal(await page.evaluate(key => localStorage.getItem(key), key), raw);
+    }
+    await saveProfile.click();
     await page.getByText('حُفظ ملف المزرعة على هذا المتصفح.').waitFor();
     assert.deepEqual(await page.evaluate(key => Object.keys(localStorage)
       .filter(name => name.startsWith(key + '.before-p3-plus.'))
@@ -268,7 +282,7 @@ async function guidedListing(browser, origin, log) {
     ]);
     const csv = require('node:fs').readFileSync(await download.path());
     assert.deepEqual([...csv.slice(0, 3)], [0xef, 0xbb, 0xbf]);
-    assert.match(csv.toString('utf8'), /"900","45","855","755","محاكاة"/);
+    assert.match(csv.toString('utf8'), /"900","45","855","755","","محاكاة"/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     log('P3+ تقرير الدفعة يحسب 900 ناقص 45 ثم 100، ويصدر صافي 755 في ملف CSV عربي');
 
@@ -300,6 +314,8 @@ async function guidedListing(browser, origin, log) {
       assert.equal(dispute.orders[0].receipt.acceptedQuantity, 3.5);
       assert.equal(dispute.listings.at(-1).quantity, 3);
       assert.equal(dispute.ledger.length, 0);
+      await card.getByRole('link', { name: 'العودة إلى رحلة الدفعة' }).click();
+      assert.match(await disputePage.getByTestId(`held-gross-${orderId}`).innerText(), /٩٠٠|900/);
       assert.equal(await disputePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       log('P3+ يوثّق الرفض الجزئي والبلاغ ويحجز الأوزان دون قيد أو إعادة غير متحققة للمخزون');
     } finally {

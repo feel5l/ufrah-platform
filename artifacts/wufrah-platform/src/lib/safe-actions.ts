@@ -3,7 +3,17 @@ import { evaluateCascade, validPassport } from './cascade-engine.ts';
 import { LOCAL_FARM_ID, validFarmProfile } from './demo-validation.ts';
 import { rankMatches } from './smart-match.ts';
 import { validCosts } from './economics.ts';
-import type { DemoAction, DemoState } from './demo-types';
+import type { DemoAction, DemoState, Listing } from './demo-types';
+
+function evaluateTransfer(listing: Listing, now: Date, transportHours?: number) {
+  const decision = evaluateCascade(listing, now);
+  if (decision.status !== 'eligible' || decision.remainingHours === null ||
+      transportHours === undefined || transportHours < decision.remainingHours) return decision;
+  return {
+    ...decision, status: 'review' as const, route: null,
+    reasons: ['زمن نقل جهة العرض المسجل يتجاوز النافذة الحالية. يلزم إعادة التقييم.'],
+  };
+}
 
 export function reviewOrders(state: DemoState, now: Date): DemoState {
   let changed = false;
@@ -12,7 +22,8 @@ export function reviewOrders(state: DemoState, now: Date): DemoState {
     if (['confirmed', 'cancelled', 'disputed'].includes(order.status)) continue;
     const listing = state.listings.find(l => l.id === order.listingId);
     if (!listing) continue;
-    const d = evaluateCascade(listing, now);
+    const eta = state.offers.find(offer => offer.id === order.offerId)?.origin?.transportHours;
+    const d = evaluateTransfer(listing, now, eta);
     const reason = d.status !== 'eligible' ? [...d.reasons, ...d.missing].join('؛ ') :
       d.route !== order.route ? 'تغير المسار بعد القبول؛ يتطلب الطلب مراجعة قبل متابعة النقل أو المال.' : '';
     if (reason && reviews[order.id]?.reason !== reason) { reviews[order.id] = { reason, at: now.toISOString() }; changed = true; }
@@ -51,15 +62,16 @@ export function safeApplyAction(state: DemoState, action: DemoAction, realNow: D
     return { state: audit({ ...base, costs: { ...base.costs, [action.orderId]: action.data } }, action.orderId, 'تسجيل تكاليف يدوية.'), result: { ok: true as const } };
   }
   const order = 'orderId' in action ? base.orders.find(o => o.id === action.orderId) : undefined;
-  const offer = action.type === 'decide' ? base.offers.find(o => o.id === action.offerId) : undefined;
+  const offerId = action.type === 'decide' ? action.offerId : order?.offerId;
+  const offer = offerId === undefined ? undefined : base.offers.find(item => item.id === offerId);
   const listingId = 'listingId' in action ? action.listingId : order?.listingId ?? offer?.listingId;
   const listing = base.listings.find(l => l.id === listingId);
   const needsGate = action.type === 'offer' || (action.type === 'decide' && action.decision === 'accept') ||
     action.type === 'book' || action.type === 'prepare' || action.type === 'advance' ||
     (action.type === 'recordReceipt' && action.input?.outcome === 'match');
   if (needsGate && listing) {
-    const decision = evaluateCascade(listing, now);
-    const routeChanged = Boolean(order && order.route !== decision.route);
+    const decision = evaluateTransfer(listing, now, offer?.origin?.transportHours);
+    const routeChanged = Boolean(order && decision.status === 'eligible' && order.route !== decision.route);
     if (decision.status !== 'eligible' || routeChanged) {
       const reason = routeChanged ? 'تغيرت أهلية المسار بعد القبول؛ أوقف الطلب للمراجعة ولا تنشئ قيدًا ماليًا.' : [...decision.reasons, ...decision.missing].join('؛ ');
       const held = order ? { ...base, reviews: { ...base.reviews, [order.id]: { reason, at: stamp } } } : base;
@@ -81,8 +93,8 @@ export function safeApplyAction(state: DemoState, action: DemoAction, realNow: D
   const outcome = applyAction(base, action, realNow);
   if (candidate && outcome.result.ok) {
     const created = outcome.state.offers.at(-1)!;
-    const { id, name, source, reference } = candidate;
-    outcome.state = { ...outcome.state, offers: [...outcome.state.offers.slice(0, -1), { ...created, origin: { id, name, source, reference } }] };
+    const { id, name, source, reference, transportHours } = candidate;
+    outcome.state = { ...outcome.state, offers: [...outcome.state.offers.slice(0, -1), { ...created, origin: { id, name, source, reference, transportHours } }] };
   }
   return { ...outcome, state: outcome.state === state && !outcome.result.ok ? state : audit(reviewOrders(outcome.state, effectiveNow(outcome.state, realNow)), order?.id ?? listingId ?? 'local', outcome.result.ok ? 'إجراء تجريبي ناجح' : outcome.result.error) };
 }

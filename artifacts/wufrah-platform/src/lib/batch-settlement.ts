@@ -1,5 +1,5 @@
 import { toCsv } from './demo-metrics.ts';
-import { calculateEconomics } from './economics.ts';
+import { calculateEconomics, settlementAmounts } from './economics.ts';
 import { isZeroPriceRoute } from './demo-logic.ts';
 import { researchImpact } from './research-impact.ts';
 import type { DemoState } from './demo-types';
@@ -16,7 +16,9 @@ export function getBatchSettlement(state: DemoState, listingId: string) {
     const operationalNet = order.status === 'confirmed' && costs
       ? calculateEconomics(order.quantity, order.price, costs, !isZeroPriceRoute(order.route)).net
       : null;
-    return { order, ledger: ledgerByOrder.get(order.id), operationalNet };
+    const disputedGross = order.status === 'disputed' && !isZeroPriceRoute(order.route)
+      ? settlementAmounts(order.quantity, order.price).grossCents / 100 : null;
+    return { order, ledger: ledgerByOrder.get(order.id), operationalNet, disputedGross };
   });
   const impact = researchImpact({
     ...state, listings: [listing], orders, ledger,
@@ -27,11 +29,11 @@ export function getBatchSettlement(state: DemoState, listingId: string) {
 
 export function exportBatchSettlement(report: NonNullable<ReturnType<typeof getBatchSettlement>>) {
   return toCsv(
-    ['الدفعة', 'المزرعة', 'الطلب', 'الحالة', 'الكمية المطلوبة', 'الكمية المرصودة', 'الكمية المطابقة', 'الإجمالي', 'العمولة', 'صافي القيد', 'الصافي بعد التكاليف', 'النمط'],
-    report.lines.map(({ order, ledger, operationalNet }) => [
+    ['الدفعة', 'المزرعة', 'الطلب', 'الحالة', 'الكمية المطلوبة', 'الكمية المرصودة', 'الكمية المطابقة', 'الإجمالي', 'العمولة', 'صافي القيد', 'الصافي بعد التكاليف', 'إجمالي محل النزاع', 'النمط'],
+    report.lines.map(({ order, ledger, operationalNet, disputedGross }) => [
       report.listing.id, report.listing.farm, order.id, order.status, order.quantity,
       order.receipt?.observedQuantity, order.receipt?.acceptedQuantity,
-      ledger?.gross, ledger?.commission, ledger?.net, operationalNet, 'محاكاة',
+      ledger?.gross, ledger?.commission, ledger?.net, operationalNet, disputedGross, 'محاكاة',
     ]),
   );
 }

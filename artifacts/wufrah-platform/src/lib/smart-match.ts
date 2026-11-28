@@ -7,7 +7,7 @@ export function rankMatches(listing: Listing, candidates: MatchCandidate[], now:
   return candidates.map(candidate => {
     const reasons: string[] = [];
     const numeric = [candidate.quantity, candidate.capacity, candidate.transportHours, candidate.totalCost, candidate.offeredPrice];
-    if (numeric.some(v => !Number.isFinite(v) || v < 0) || candidate.quantity <= 0 || candidate.offeredPrice > 1e9 || candidate.totalCost > 1e9 || candidate.quantity > 200) reasons.push('مدخلات رقمية غير صالحة');
+    if (numeric.some(v => !Number.isFinite(v) || v < 0) || candidate.quantity <= 0 || candidate.offeredPrice > 1e9 || candidate.totalCost > 1e9 || candidate.quantity > 200 || candidate.transportHours > 720) reasons.push('مدخلات رقمية غير صالحة');
     if (!candidate.id.trim() || !candidate.name.trim() || !candidate.reference.trim() || !['manual', 'scenario'].includes(candidate.source)) reasons.push('يلزم اسم ومصدر يدوي أو سيناريو معلن');
     if (candidate.distanceKm !== null && (!Number.isFinite(candidate.distanceKm) || candidate.distanceKm < 0)) reasons.push('المسافة المدخلة غير صالحة');
     if (!candidate.eligible) reasons.push('لم تُقر أهلية الجهة');

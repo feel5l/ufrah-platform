@@ -16,11 +16,13 @@ export function BatchSettlement({ listingId, orderId }: { listingId: string; ord
     <dl className="cp-kv">
       <div><dt>المتبقي</dt><dd>{format.format(impact.remainingTons)} طن</dd></div>
       <div><dt>الكمية المقبولة للعروض</dt><dd>{format.format(impact.acceptedTons)} طن</dd></div>
+      <div><dt>الاستلام المرصود</dt><dd>{format.format(impact.receivedTons)} طن</dd></div>
+      {impact.arrivalWithoutReceiptTons > 0 && <div><dt>وزن الطلبات الواصلة دون رصد</dt><dd>{format.format(impact.arrivalWithoutReceiptTons)} طن</dd></div>}
       <div><dt>الكمية المؤكدة بالمطابقة</dt><dd>{format.format(impact.confirmedTons)} طن</dd></div>
       <div><dt>كمية الطلبات محل البلاغ</dt><dd>{format.format(impact.disputedTons)} طن</dd></div>
     </dl>
     <p>مراحل الطلب متداخلة. الأوزان ناتجة عن المحاكاة ولا تمثل أثرًا ميدانيًا مثبتًا.</p>
-    {lines.map(({ order, ledger, operationalNet }) => <article key={order.id} data-testid={`settlement-${order.id}`}>
+    {lines.map(({ order, ledger, operationalNet, disputedGross }) => <article key={order.id} data-testid={`settlement-${order.id}`}>
       <h3><bdi>{order.id}</bdi>{order.id === orderId && ' · الطلب المحدد'}</h3>
       {ledger ? <dl className="cp-kv">
         <div><dt>الإجمالي</dt><dd>{format.format(ledger.gross)} ر.س</dd></div>
@@ -28,6 +30,7 @@ export function BatchSettlement({ listingId, orderId }: { listingId: string; ord
         <div><dt>صافي القيد</dt><dd>{format.format(ledger.net)} ر.س</dd></div>
       </dl> : <p>{order.status === 'disputed' ? 'تسوية معلقة بسبب البلاغ، دون قيد.' :
         order.status === 'confirmed' ? 'تسليم مجاني دون قيد.' : 'لم تُسجّل تسوية لهذا الطلب.'}</p>}
+      {disputedGross !== null && <p data-testid={`held-gross-${order.id}`}>إجمالي الطلب محل النزاع · {format.format(disputedGross)} ر.س افتراضي</p>}
       {order.status === 'confirmed' && <p data-testid={`operating-net-${order.id}`}>
         الصافي بعد التكاليف · {operationalNet === null ? 'غير محسوب، التكاليف ناقصة' : `${format.format(operationalNet)} ر.س`}
       </p>}

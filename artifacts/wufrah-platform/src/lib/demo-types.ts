@@ -63,7 +63,7 @@ export interface Listing {
 }
 export interface Offer {
   acceptedQuantity?: number;
-  origin?: Pick<MatchCandidate, 'id' | 'name' | 'source' | 'reference'>;
+  origin?: Pick<MatchCandidate, 'id' | 'name' | 'source' | 'reference' | 'transportHours'>;
   id: string;
   listingId: string;
   crop: Crop;

@@ -228,3 +228,47 @@ test('يفصل تقرير الدفعة المتبقي والاستلام وال�
   assert.deepEqual([...new TextEncoder().encode(csv).slice(0, 3)], [0xef, 0xbb, 0xbf]);
   assert.ok(csv.includes(`"'=1+1"`));
 });
+
+test('لا يقبل عرض مرشح بعد استعادة النسخة إذا صار زمنه أطول من النافذة', () => {
+  const seed = initialState(now);
+  const listing = seed.listings[0];
+  const ready = safeApplyAction(seed, { type: 'passport', listingId: listing.id, data: eligiblePassport }, now).state;
+  const candidate = {
+    id: 'lateness-check', name: 'جهة افتراضية', source: 'scenario', reference: 'اختبار التأخر',
+    quantity: 4, capacity: 7, transportHours: 4, distanceKm: null, totalCost: 0, offeredPrice: 225,
+    eligible: true, storageSuitable: true,
+  } as const;
+  const offered = safeApplyAction(ready, { type: 'offer', listingId: listing.id, quantity: 4, price: 225, kind: 'offer', candidate }, now);
+  assert.equal(offered.result.ok, true);
+  const restored = parseBackup(JSON.stringify(makeBackup(offered.state, now))).state;
+  const late = new Date(Date.parse(listing.harvestAt) + 21 * 3_600_000);
+  const outcome = safeApplyAction(restored, { type: 'decide', offerId: restored.offers.at(-1)!.id, decision: 'accept' }, late);
+  assert.equal(outcome.result.ok, false);
+  assert.equal(outcome.state.orders.length, 0);
+  assert.equal(outcome.state.listings[0].quantity, 7);
+});
+
+test('لا تستعيد نسخة تجرّد الطلب الموجّه من شرط تجهيز الشحنة والاستلام', () => {
+  const fixture = readyGuidedOrder();
+  const state = { ...fixture.state, orders: fixture.state.orders.map(order => ({ ...order, guided: undefined })) };
+  assert.equal(isValidStoredState(state), false);
+});
+
+test('يعرض الرصد ومبلغ الطلب المختلف عليه دون احتسابهما قيدًا أو وزنًا مؤكدًا', async () => {
+  const { exportBatchSettlement, getBatchSettlement } = await import('../src/lib/batch-settlement.ts');
+  const fixture = deliveredGuidedOrder();
+  const withoutReceipt = getBatchSettlement(fixture.state, fixture.listingId)!;
+  assert.equal(withoutReceipt.impact.receivedTons, 0);
+  assert.equal(withoutReceipt.impact.arrivalWithoutReceiptTons, 4);
+  const outcome = safeApplyAction(fixture.state, {
+    type: 'recordReceipt', orderId: fixture.orderId,
+    input: { outcome: 'dispute', observedQuantity: 0, acceptedQuantity: 0, note: 'لم يصل وزن مطابق' },
+  }, now);
+  assert.equal(outcome.result.ok, true);
+  const report = getBatchSettlement(outcome.state, fixture.listingId)!;
+  assert.equal(report.impact.receivedTons, 0);
+  assert.equal(report.impact.confirmedTons, 0);
+  assert.equal(report.lines[0].disputedGross, 900);
+  assert.equal(report.lines[0].ledger, undefined);
+  assert.match(exportBatchSettlement(report), /"900","محاكاة"/);
+});
