@@ -35,7 +35,9 @@
 .lw-step small { font-size: 9px; line-height: 1.4; }
 .lw-step.is-done { color: #3b7942; }
 .lw-step.is-done > span { color: white; border-color: #2e7d32; background: #2e7d32; }
+.lw-steps.is-guided { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .lw-order-action { margin-top: 15px; }
+.lw-order-action label > select { display: block; max-width: 100%; margin-block: 6px; }
 .lw-page .lw-action-button { width: 100%; max-width: 100%; min-height: 42px; white-space: normal; }
 .lw-page .lw-cancel-button { margin-top: 8px; }
 .lw-action-button > span { display: block; max-width: 100%; overflow-wrap: anywhere; }

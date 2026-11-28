@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { makeBackup, parseBackup } from '../src/lib/backup.ts';
-import { initialState } from '../src/lib/demo-logic.ts';
+import { initialState, remainingCapacity } from '../src/lib/demo-logic.ts';
 import { getFarmJourney } from '../src/lib/farm-journey.ts';
 import { isValidStoredState } from '../src/lib/demo-validation.ts';
 import { safeApplyAction } from '../src/lib/safe-actions.ts';
@@ -108,4 +108,43 @@ test('يربط العرض بمصدر المطابقة ويخصم المقدار 
   assert.equal(duplicate.result.ok, false);
   assert.equal(duplicate.state.orders.length, 1);
   assert.equal(duplicate.state.listings[0].quantity, 3);
+});
+
+function readyGuidedOrder() {
+  const profile = safeApplyAction(initialState(now), { type: 'saveFarmProfile', name: 'مزرعة اختبار', region: 'القصيم' }, now).state;
+  const published = safeApplyAction(profile, { type: 'publish', input: {
+    crop: 'طماطم', checklist: { cracks: false, mold: false, softness: false, color: false, insects: false },
+    quantity: 7, price: 225, region: 'القصيم', harvestDate: '2026-11-28', harvestTime: '11:00',
+    storage: 'ambient', pickupDate: '2026-11-28', farmId: profile.farmProfile!.id,
+  } }, now);
+  assert.ok(published.result.ok && published.result.listingId);
+  const listingId = published.result.listingId;
+  const ready = safeApplyAction(published.state, { type: 'passport', listingId, data: eligiblePassport }, now).state;
+  const offered = safeApplyAction(ready, { type: 'offer', listingId, quantity: 4, price: 225, kind: 'offer' }, now).state;
+  const accepted = safeApplyAction(offered, { type: 'decide', offerId: offered.offers.at(-1)!.id, decision: 'accept' }, now);
+  assert.equal(accepted.result.ok, true);
+  return { state: accepted.state, listingId, orderId: accepted.state.orders[0].id, truckId: accepted.state.trucks[0].id };
+}
+
+test('يحجز سعة الشحنة الموجهة ولا يبدأ النقل قبل التجهيز', () => {
+  const fixture = readyGuidedOrder();
+  const { orderId, truckId } = fixture;
+  const earlyPrepare = safeApplyAction(fixture.state, { type: 'prepare', orderId }, now);
+  assert.equal(earlyPrepare.result.ok, false);
+  const booked = safeApplyAction(fixture.state, { type: 'book', orderId, truckId }, now).state;
+  assert.equal(remainingCapacity(booked, truckId), 16);
+  const earlyStart = safeApplyAction(booked, { type: 'advance', orderId, event: 'start' }, now);
+  assert.equal(earlyStart.result.ok, false);
+  const prepared = safeApplyAction(booked, { type: 'prepare', orderId }, now);
+  assert.equal(prepared.result.ok, true);
+  assert.equal(prepared.state.orders[0].preparedAt, now.toISOString());
+  assert.equal(safeApplyAction(prepared.state, { type: 'prepare', orderId }, now).result.ok, false);
+  const started = safeApplyAction(prepared.state, { type: 'advance', orderId, event: 'start' }, now);
+  assert.equal(started.result.ok, true);
+  assert.equal(isValidStoredState(started.state), true);
+  const cancelled = safeApplyAction(prepared.state, { type: 'cancel', orderId }, now);
+  assert.equal(cancelled.result.ok, true);
+  assert.equal(remainingCapacity(cancelled.state, truckId), 20);
+  assert.equal(cancelled.state.listings.at(-1)?.quantity, 7);
+  assert.equal(safeApplyAction(cancelled.state, { type: 'cancel', orderId }, now).result.ok, false);
 });

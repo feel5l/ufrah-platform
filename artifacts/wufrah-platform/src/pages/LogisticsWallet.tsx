@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link as PassportLink } from 'wouter';
 import { SaudiPanelPhoto } from '@/components/saudi-photos';
 import { ArrowLeft, Check, CircleDollarSign, ClipboardList, Package, Truck, Wallet } from 'lucide-react';
-import { Link } from 'wouter';
+import { Link, useSearch } from 'wouter';
+import { farmJourneyHref } from '@/lib/farm-journey';
 import { Button, Metric, PageHeading, SectionTitle } from '@/components/demo-ui';
 import { useDemo } from '@/lib/demo-context';
 import { remainingCapacity } from '@/lib/demo-logic';
@@ -30,6 +31,9 @@ function orderStatus(order: Order) {
 export function LogisticsPage() {
   const state = useDemo();
   const { orders, trucks, listings, dispatch } = state;
+  const orderId = new URLSearchParams(useSearch()).get('order');
+  const visibleOrders = orderId ? orders.filter(order => order.id === orderId) : orders;
+  const [truckChoices, setTruckChoices] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
 
   function act(action: DemoAction, success: string) {
@@ -72,15 +76,19 @@ export function LogisticsPage() {
     <section className="lw-section" aria-label="الطلبات المرتبطة">
       <div className="lw-section-heading"><SectionTitle title="الطلبات المرتبطة" subtitle="كل طلب مقبول يظهر هنا وتُدار مراحله بشكل مستقل" action={<span className="count-chip">{number.format(orders.length)} طلب</span>} /></div>
       {notice && <div className={`lw-notice ${notice.error ? 'is-error' : ''}`} role={notice.error ? 'alert' : 'status'} data-testid="logistics-status">{notice.error ? null : <Check size={16} />}<span>{notice.text}</span><button type="button" onClick={() => setNotice(null)} aria-label="إغلاق الرسالة">×</button></div>}
-      {orders.length === 0 ? <div className="empty-state lw-empty" data-testid="logistics-empty"><Package size={25} /><h3>لا توجد طلبات مرتبطة بعد</h3><p>بعد قبول عرض أو طلب شراء تجريبي، سيظهر هنا لحجز النقل.</p><Link href="/marketplace" className="text-link">استكشف السوق <ArrowLeft size={15} /></Link></div> : <div className="lw-order-grid">
-        {orders.map(order => {
+      {visibleOrders.length === 0 ? <div className="empty-state lw-empty" data-testid="logistics-empty"><Package size={25} /><h3>{orderId ? 'الطلب المحدد غير موجود' : 'لا توجد طلبات مرتبطة بعد'}</h3>{orderId && <Link href="/logistics">عرض كل الطلبات</Link>}<p>بعد قبول عرض أو طلب شراء تجريبي، سيظهر هنا لحجز النقل.</p><Link href="/marketplace" className="text-link">استكشف السوق <ArrowLeft size={15} /></Link></div> : <div className="lw-order-grid">
+        {visibleOrders.map(order => {
           const listing = listings.find(item => item.id === order.listingId);
           const truck = trucks.find(item => item.id === order.truckId);
-          const availableTruck = !order.truckId && order.status === 'accepted'
-            ? trucks.find(item => remainingCapacity(state, item.id) >= order.quantity)
-            : undefined;
+          const suitableTrucks = !order.truckId && order.status === 'accepted'
+            ? trucks.filter(item => remainingCapacity(state, item.id) >= order.quantity) : [];
+          const chosenTruck = truckChoices[order.id];
+          const availableTruck = chosenTruck ? suitableTrucks.find(item => item.id === chosenTruck) : suitableTrucks[0];
+          const review = state.reviews?.[order.id];
+          const held = Boolean(order.guided && review);
           const steps = [
             { label: 'الحجز', done: order.status !== 'cancelled' && Boolean(order.truckId) },
+            ...(order.guided ? [{ label: 'التجهيز', done: Boolean(order.preparedAt) }] : []),
             { label: 'بدء النقل', done: order.status !== 'accepted' && order.status !== 'cancelled' },
             { label: 'الوصول', done: order.status === 'delivered' || order.status === 'confirmed' || order.status === 'disputed' },
             { label: order.status === 'disputed' ? 'بلاغ' : 'المطابقة', done: order.status === 'confirmed' || order.status === 'disputed' },
@@ -88,14 +96,23 @@ export function LogisticsPage() {
           return <article className="panel lw-order" key={order.id} data-testid={`logistics-order-${order.id}`}>
             <div className="lw-card-head"><div className="lw-card-title"><span className="lw-icon"><Package size={19} /></span><div><h3>{order.crop} · {quantity.format(order.quantity)} طن</h3><p>طلب <bdi>{order.id}</bdi></p></div></div><span className={`lw-status ${order.status === 'confirmed' ? 'is-done' : ''}`} data-testid={`order-status-${order.id}`}>{orderStatus(order)}</span></div>
             <div className="lw-order-details"><div><span>الوجهة</span><b>{order.route}</b></div><div><span>المصدر</span><b>{listing ? `${listing.farm} · ${listing.region}` : 'غير متاح في البيانات'}</b></div><div><span>الشاحنة</span><b>{order.status === 'cancelled' ? 'أُلغي الحجز' : truck?.name ?? (order.truckId ? 'شاحنة غير متاحة' : 'لم تُحجز بعد')}</b></div><div><span>تاريخ الطلب</span><b>{displayDate(order.createdAt)}</b></div></div>
-            <div className="lw-steps" aria-label={`مرحلة الطلب: ${orderStatus(order)}`}>
+            <div className={`lw-steps${order.guided ? " is-guided" : ""}`} aria-label={`مرحلة الطلب: ${orderStatus(order)}`}>
               {steps.map((step, index) => <div className={`lw-step ${step.done ? 'is-done' : ''}`} key={step.label}><span>{step.done ? <Check size={13} /> : index + 1}</span><small>{step.label}</small></div>)}
             </div>
             <div className="lw-order-action">
-              {order.status === 'accepted' && !order.truckId && availableTruck && <Button type="button" onClick={() => act({ type: 'book', orderId: order.id, truckId: availableTruck.id }, 'تم حجز السعة للطلب في المحاكاة.')} className="lw-action-button" testId={`book-${order.id}`}>حجز {availableTruck.name}</Button>}
-              {order.status === 'accepted' && !order.truckId && !availableTruck && <p className="lw-action-hint">لا تتوفر شاحنة بسعة تكفي هذا الطلب حالياً في المحاكاة.</p>}
-              {order.status === 'accepted' && order.truckId && <Button type="button" onClick={() => act({ type: 'advance', orderId: order.id, event: 'start' }, 'تم تسجيل بدء النقل في المحاكاة.')} className="lw-action-button" testId={`start-${order.id}`}>بدء النقل التجريبي</Button>}
-              {order.status === 'in_transit' && <Button type="button" onClick={() => act({ type: 'advance', orderId: order.id, event: 'arrive' }, 'تم تسجيل الوصول في المحاكاة.')} className="lw-action-button" testId={`arrive-${order.id}`}>تسجيل الوصول التجريبي</Button>}
+              {listing && (orderId || order.guided) && <Link className="text-link" href={farmJourneyHref(listing.id, order.id)}>العودة إلى رحلة الدفعة</Link>}
+              {review && <p role="status" className="lw-action-hint">{review.reason} <Link href={`/passport?id=${encodeURIComponent(order.listingId)}&order=${encodeURIComponent(order.id)}`}>مراجعة الجواز</Link></p>}
+              {order.guided && suitableTrucks.length > 0 && <label>الشاحنة التجريبية
+                <select value={availableTruck?.id ?? ''} onChange={event => setTruckChoices(current => ({ ...current, [order.id]: event.target.value }))}>
+                  {!availableTruck && <option value="">اختر شاحنة متاحة</option>}
+                  {suitableTrucks.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </label>}
+              {order.status === 'accepted' && !order.truckId && availableTruck && <Button type="button" disabled={held} onClick={() => act({ type: 'book', orderId: order.id, truckId: availableTruck.id }, 'تم حجز السعة للطلب في المحاكاة.')} className="lw-action-button" testId={`book-${order.id}`}>حجز {availableTruck.name}</Button>}
+              {order.status === 'accepted' && !order.truckId && !suitableTrucks.length && <p className="lw-action-hint">لا تتوفر شاحنة بسعة تكفي هذا الطلب حالياً في المحاكاة.</p>}
+              {order.guided && order.status === 'accepted' && order.truckId && !order.preparedAt && <Button disabled={held} onClick={() => act({ type: 'prepare', orderId: order.id }, 'سُجّل تجهيز الشحنة.')}>تجهيز الشحنة</Button>}
+              {order.status === 'accepted' && order.truckId && (!order.guided || order.preparedAt) && <Button type="button" disabled={held} onClick={() => act({ type: 'advance', orderId: order.id, event: 'start' }, 'تم تسجيل بدء النقل في المحاكاة.')} className="lw-action-button" testId={`start-${order.id}`}>بدء النقل التجريبي</Button>}
+              {order.status === 'in_transit' && <Button type="button" disabled={held} onClick={() => act({ type: 'advance', orderId: order.id, event: 'arrive' }, 'تم تسجيل الوصول في المحاكاة.')} className="lw-action-button" testId={`arrive-${order.id}`}>تسجيل الوصول التجريبي</Button>}
               {order.status === 'delivered' && <Button type="button" onClick={() => act({ type: 'advance', orderId: order.id, event: 'confirm' }, order.price === 0 ? 'تم تأكيد المطابقة التجريبية لتسليم دون مقابل، دون إضافة قيد مالي.' : 'تم تأكيد المطابقة في المحاكاة.')} className="lw-action-button" testId={`confirm-${order.id}`}>تأكيد المطابقة التجريبية</Button>}
               {order.status === 'delivered' && <Button type="button" variant="outline" onClick={() => { const issue = window.prompt('صف عدم المطابقة باختصار (مثال: نسبة عفن أعلى من المعلن). لن يُنشأ قيد مالي، ويُحتسب البلاغ في مؤشر التجربة.'); if (issue !== null) act({ type: 'dispute', orderId: order.id, issue }, 'سُجّل بلاغ عدم المطابقة في المحاكاة دون قيد مالي.'); }} className="lw-action-button lw-cancel-button" testId={`dispute-${order.id}`}>بلاغ عدم مطابقة</Button>}
               {order.status === 'disputed' && <p className="dispute-note" data-testid={`dispute-note-${order.id}`}>بلاغ مسجّل: {order.issue}. لا قيد مالي؛ الحل خارج النموذج.</p>}

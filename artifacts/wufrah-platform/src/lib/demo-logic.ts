@@ -451,6 +451,7 @@ export function applyAction(state: DemoState, action: DemoAction, realNow: Date 
       }
       const remainder = available - quantity;
       const order: Order = {
+        ...(listing.farmId ? { guided: true as const } : {}),
         id: issueId('DEMO-ORDER', new Set(base.orders.map(item => item.id))),
         offerId: offer.id, listingId: listing.id, crop: offer.crop, route: offer.route,
         quantity: fromMilli(quantity), price: offer.price, status: 'accepted', createdAt: stamp,
@@ -473,6 +474,12 @@ export function applyAction(state: DemoState, action: DemoAction, realNow: Date 
       }
       return success(replaceOrder(base, order.id, { truckId: action.truckId }));
     }
+    case 'prepare': {
+      const order = base.orders.find(item => item.id === action.orderId);
+      if (!order || order.status !== 'accepted' || order.preparedAt || !base.trucks.some(truck => truck.id === order.truckId))
+        return failure(base, 'يُسجل تجهيز الشحنة مرة واحدة بعد حجز سعتها وقبل بدء النقل.');
+      return success(replaceOrder(base, order.id, { preparedAt: stamp }));
+    }
     case 'cancel': {
       const order = base.orders.find(item => item.id === action.orderId);
       if (!order || order.status !== 'accepted') return failure(base, 'يمكن إلغاء الطلب المقبول مرة واحدة قبل بدء النقل فقط.');
@@ -493,6 +500,7 @@ export function applyAction(state: DemoState, action: DemoAction, realNow: Date 
       const truckOk = Boolean(order.truckId) && base.trucks.some(truck => truck.id === order.truckId);
       if (action.event === 'start') {
         if (order.status !== 'accepted' || !truckOk) return failure(base, 'يجب قبول الطلب وحجز شاحنة قبل الشحن.');
+        if (order.guided && !order.preparedAt) return failure(base, 'سجّل تجهيز الشحنة قبل بدء النقل.');
         return success(replaceOrder(base, order.id, { status: 'in_transit', startedAt: stamp }));
       }
       if (action.event === 'arrive') {

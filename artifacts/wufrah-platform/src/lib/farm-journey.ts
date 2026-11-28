@@ -33,7 +33,9 @@ export function getFarmJourney(state: DemoState, listingId: string, now: Date) {
 
 export function nextOrderAction(order: Order) {
   switch (order.status) {
-    case 'accepted': return order.truckId ? 'ابدأ التحميل' : 'احجز سعة للنقل';
+    case 'accepted':
+      if (!order.truckId) return 'احجز سعة للنقل';
+      return order.guided && !order.preparedAt ? 'سجّل تجهيز الشحنة' : 'ابدأ التحميل';
     case 'in_transit': return 'سجّل وصول الشحنة';
     case 'delivered': return 'سجّل الاستلام والمطابقة';
     case 'confirmed': return 'راجع التسوية التجريبية';

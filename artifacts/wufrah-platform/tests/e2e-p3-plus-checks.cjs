@@ -200,6 +200,40 @@ async function guidedListing(browser, origin, log) {
     assert.match(await priority.innerText(), /أولوية مرتفعة/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     log('P3+ مقارنة جهتين وعرض مرتبط بمصدره وقبول 4 من 5 أطنان مع بقاء 3 من أصل 7 ورفض المنافس المتقادم');
+
+    const orderId = accepted.orders[0].id;
+    await page.getByRole('link', { name: new RegExp(orderId) }).click();
+    await page.getByRole('link', { name: 'متابعة الطلب' }).click();
+    await page.waitForURL('**/logistics?order=*');
+    assert.equal(new URL(page.url()).searchParams.get('order'), orderId);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const orderCard = page.getByTestId(`logistics-order-${orderId}`);
+    await orderCard.getByLabel('الشاحنة التجريبية').selectOption(accepted.trucks[0].id);
+    await orderCard.getByTestId(`book-${orderId}`).click();
+    assert.equal(await orderCard.getByTestId(`start-${orderId}`).count(), 0);
+    await orderCard.getByRole('button', { name: 'تجهيز الشحنة' }).click();
+    await page.reload();
+    await orderCard.getByTestId(`start-${orderId}`).waitFor();
+    assert.ok((await state()).orders[0].preparedAt);
+
+    await page.goto(origin + `/passport?id=${second.id}&order=${orderId}`);
+    await page.getByLabel('تغيّرت ظروف الحفظ وتحتاج إلى مراجعة').check();
+    await page.getByTestId('button-save-passport').click();
+    await page.getByRole('link', { name: 'متابعة رحلة الدفعة' }).click();
+    await page.getByRole('link', { name: 'متابعة الطلب' }).click();
+    assert.equal(await orderCard.getByTestId(`start-${orderId}`).isDisabled(), true);
+
+    await orderCard.getByRole('link', { name: 'مراجعة الجواز' }).click();
+    await page.getByLabel('تغيّرت ظروف الحفظ وتحتاج إلى مراجعة').uncheck();
+    await fillPassport(page);
+    await page.getByRole('link', { name: 'متابعة رحلة الدفعة' }).click();
+    await page.getByRole('link', { name: 'متابعة الطلب' }).click();
+    await orderCard.getByTestId(`start-${orderId}`).click();
+    await orderCard.getByTestId(`arrive-${orderId}`).click();
+    assert.equal((await state()).orders[0].status, 'delivered');
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    log('P3+ حجز وتجهيز محفوظان مع استئناف الطلب نفسه، وتوقف بعد تغير الحفظ ثم تحميل ووصول افتراضيان');
   } finally {
     await context.close();
   }

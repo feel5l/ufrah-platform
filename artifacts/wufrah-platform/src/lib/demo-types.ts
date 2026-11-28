@@ -77,6 +77,8 @@ export interface Offer {
 }
 export type OrderStatus = 'accepted' | 'in_transit' | 'delivered' | 'confirmed' | 'disputed' | 'cancelled';
 export interface Order {
+  guided?: true;
+  preparedAt?: string;
   id: string;
   offerId: string;
   listingId: string;
@@ -117,6 +119,7 @@ export type DemoAction =
   | { type: 'publish'; input: ListingInput }
   | { type: 'offer'; listingId: string; quantity: number; price: number; kind: 'offer' | 'purchase'; candidate?: MatchCandidate }
   | { type: 'decide'; offerId: string; decision: 'accept' | 'reject'; acceptQuantity?: number }
+  | { type: 'prepare'; orderId: string }
   | { type: 'book'; orderId: string; truckId: string }
   | { type: 'cancel'; orderId: string }
   | { type: 'advance'; orderId: string; event: 'start' | 'arrive' | 'confirm' }

@@ -92,10 +92,13 @@ function isOffer(value: unknown): value is Offer {
 }
 function isOrder(value: unknown): value is Order {
   if (!record(value)) return false;
+  if (value.guided !== undefined && value.guided !== true) return false;
+  if (value.guided && value.startedAt !== undefined && !timestamp(value.preparedAt)) return false;
+  if (value.preparedAt !== undefined && (!timestamp(value.preparedAt) || !text(value.truckId))) return false;
   if (['in_transit', 'delivered', 'confirmed', 'disputed'].includes(String(value.status)) && !timestamp(value.startedAt)) return false;
   if (['delivered', 'confirmed', 'disputed'].includes(String(value.status)) && !timestamp(value.deliveredAt)) return false;
   if (['confirmed', 'disputed'].includes(String(value.status)) && !timestamp(value.closedAt)) return false;
-  const sequence = [value.createdAt, value.startedAt, value.deliveredAt, value.closedAt]
+  const sequence = [value.createdAt, value.preparedAt, value.startedAt, value.deliveredAt, value.closedAt]
     .filter((t): t is string => typeof t === 'string').map(Date.parse);
   if (sequence.some((t, index) => index > 0 && t < sequence[index - 1])) return false;
   return text(value.id) && text(value.offerId) && text(value.listingId) && member(crops, value.crop) &&
@@ -189,6 +192,7 @@ export function isValidStoredState(value: unknown): value is DemoState {
         offer.price !== order.price || (offer.acceptedQuantity ?? offer.quantity) !== order.quantity) return false;
     orderedOffers.add(order.offerId);
 
+    if (order.guided && !listing.farmId) return false;
     if (order.truckId !== undefined && !trucks.has(order.truckId)) return false;
     if (order.status !== 'accepted' && order.status !== 'cancelled' && !order.truckId) return false;
     if (order.status !== 'cancelled') {
