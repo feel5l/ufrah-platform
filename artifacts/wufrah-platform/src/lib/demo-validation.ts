@@ -78,6 +78,12 @@ function isListing(value: unknown): value is Listing {
 }
 function isOffer(value: unknown): value is Offer {
   if (!record(value)) return false;
+  if (value.acceptedQuantity !== undefined && (value.status !== 'accepted' ||
+      !quantity(value.acceptedQuantity, 0.001) || !quantity(value.quantity, 0.001) ||
+      toMilli(value.acceptedQuantity) >= toMilli(value.quantity))) return false;
+  const origin = value.origin;
+  if (origin !== undefined && (!record(origin) || !text(origin.id) || !text(origin.name) ||
+      !text(origin.reference) || !['manual', 'scenario'].includes(String(origin.source)))) return false;
   return text(value.id) && text(value.listingId) && member(crops, value.crop) && member(routes, value.route) &&
     quantity(value.quantity, 0.001) && price(value.route as Destination, value.price) &&
     member(offerKinds, value.kind) && (!isZeroPriceRoute(value.route as Destination) || value.kind === 'purchase') &&
@@ -180,7 +186,7 @@ export function isValidStoredState(value: unknown): value is DemoState {
     const listing = listings.get(order.listingId);
     if (!offer || !listing || offer.status !== 'accepted' || orderedOffers.has(order.offerId) ||
         offer.listingId !== order.listingId || offer.crop !== order.crop || offer.route !== order.route ||
-        offer.price !== order.price || offer.quantity !== order.quantity) return false;
+        offer.price !== order.price || (offer.acceptedQuantity ?? offer.quantity) !== order.quantity) return false;
     orderedOffers.add(order.offerId);
 
     if (order.truckId !== undefined && !trucks.has(order.truckId)) return false;

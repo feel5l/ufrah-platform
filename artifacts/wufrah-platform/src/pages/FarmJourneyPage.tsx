@@ -1,10 +1,37 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearch } from 'wouter';
+import { Button } from '@/components/demo-ui';
+import type { Offer } from '@/lib/demo-types';
 import { useDemo } from '@/lib/demo-context';
 import { farmJourneyHref, getFarmJourney, nextOrderAction } from '@/lib/farm-journey';
 import './FarmMarket.css';
 
 const tons = new Intl.NumberFormat('ar-SA', { maximumFractionDigits: 3 });
+
+function OfferDecision({ offer }: { offer: Offer }) {
+  const { dispatch } = useDemo();
+  const [weight, setWeight] = useState(String(offer.quantity));
+  const [error, setError] = useState('');
+
+  function decide(decision: 'accept' | 'reject') {
+    const result = dispatch({
+      type: 'decide', offerId: offer.id, decision,
+      ...(decision === 'accept' ? { acceptQuantity: Number(weight) } : {}),
+    });
+    setError(result.ok ? '' : result.error);
+  }
+
+  return <form className="fm-form" onSubmit={(event: FormEvent) => { event.preventDefault(); decide('accept'); }}>
+    <label className="fm-field">الكمية المقبولة (طن)
+      <input required type="number" min="0.001" max={offer.quantity} step="0.001" value={weight} onChange={event => setWeight(event.target.value)}/>
+    </label>
+    <div className="fm-form-actions fm-wide">
+      <Button type="submit">قبول العرض</Button>
+      <Button variant="outline" onClick={() => decide('reject')}>رفض العرض</Button>
+    </div>
+    {error && <p className="fm-wide" role="alert">{error}</p>}
+  </form>;
+}
 
 export default function FarmJourneyPage() {
   const state = useDemo();
@@ -34,7 +61,19 @@ export default function FarmJourneyPage() {
           <p>{[...journey.decision.reasons, ...journey.decision.missing].join('؛ ')}</p>
           <Link className="btn primary" href={`/passport?id=${encodeURIComponent(listingId)}`}>مراجعة جواز الدفعة</Link>
         </> : <Link className="btn primary" href={`/smart-match?id=${encodeURIComponent(listingId)}`}>مراجعة المطابقة والعروض</Link>}
-        <p>العروض المعلّقة: {journey.offers.filter(offer => offer.status === 'pending').length}</p>
+      </section>
+      <section className="fm-section" aria-label="عروض الدفعة">
+        <h2>عروض الدفعة</h2>
+        {!journey.offers.length && <p>لا توجد عروض لهذه الدفعة.</p>}
+        {journey.offers.map(offer => <article key={offer.id} data-testid={`journey-offer-${offer.id}`}>
+          <h3><bdi>{offer.id}</bdi>{offer.origin && ` · ${offer.origin.name}`}</h3>
+          <p>{tons.format(offer.quantity)} طن معروضة · {tons.format(offer.price)} ر.س للطن</p>
+          {offer.origin && <p>مصدر العرض: {offer.origin.source === 'scenario' ? 'سيناريو محلي' : 'إدخال يدوي'} · {offer.origin.reference}</p>}
+          {offer.status === 'accepted' && <p>مقبول · {tons.format(offer.acceptedQuantity ?? offer.quantity)} طن</p>}
+          {offer.status === 'expired' && <p>انتهى العرض</p>}
+          {offer.status === 'rejected' && <p>رُفض العرض</p>}
+          {offer.status === 'pending' && <OfferDecision offer={offer}/>}
+        </article>)}
       </section>
       <section className="fm-section">
         <h2>الطلبات المرتبطة</h2>

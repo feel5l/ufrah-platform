@@ -439,7 +439,10 @@ export function applyAction(state: DemoState, action: DemoAction, realNow: Date 
       }
       if (base.orders.some(order => order.offerId === offer.id)) return failure(base, 'سبق إنشاء طلب لهذا العرض.');
       if (offer.quantity > largestTruck(base)) return failure(base, 'العرض أكبر من سعة الشاحنة الافتراضية؛ اطلب تقسيمه إلى طلبات أصغر.');
-      const quantity = toMilli(offer.quantity);
+      const selected = action.acceptQuantity === undefined ? offer.quantity : action.acceptQuantity;
+      if (!validQuantity(selected, MIN_OFFER_QUANTITY) || toMilli(selected) > toMilli(offer.quantity))
+        return failure(base, 'الكمية المقبولة يجب أن تكون موجبة ولا تتجاوز الكمية المعروضة، بدقة 0.001 طن.');
+      const quantity = toMilli(selected);
       const available = toMilli(listing.quantity);
       if (quantity > available) {
         // عند محاولة قبول عرض قديم، يُعلّم منتهياً دون خصم أو إنشاء طلب.
@@ -453,7 +456,7 @@ export function applyAction(state: DemoState, action: DemoAction, realNow: Date 
         quantity: fromMilli(quantity), price: offer.price, status: 'accepted', createdAt: stamp,
       };
       const offers: Offer[] = base.offers.map(item => {
-        if (item.id === offer.id) return { ...item, status: 'accepted', decidedAt: stamp };
+        if (item.id === offer.id) return { ...item, ...(quantity < toMilli(offer.quantity) ? { acceptedQuantity: fromMilli(quantity) } : {}), status: 'accepted', decidedAt: stamp };
         if (item.listingId === listing.id && item.status === 'pending' && toMilli(item.quantity) > remainder) return { ...item, status: 'expired', decidedAt: stamp };
         return item;
       });

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { farmJourneyHref } from '@/lib/farm-journey';
 import { isZeroPriceRoute } from '@/lib/demo-logic';
 import { Link, useLocation, useSearch } from 'wouter';
 import { useDemo } from '../lib/demo-context';
@@ -25,7 +26,7 @@ export default function SmartMatchPage() {
 
   const add = (e: FormEvent) => {
     e.preventDefault();
-    setList(l => [...l, { id: `c-${Date.now()}`, name: f.name.trim(), quantity: Number(f.quantity), capacity: Number(f.capacity), transportHours: Number(f.transportHours), distanceKm: f.distanceKm.trim() === '' ? null : Number(f.distanceKm), totalCost: Number(f.totalCost), offeredPrice: Number(f.offeredPrice), eligible: f.eligible, storageSuitable: f.storageSuitable, source: f.source, reference: f.reference.trim() }]);
+    setList(l => [...l, { id: crypto.randomUUID(), name: f.name.trim(), quantity: Number(f.quantity), capacity: Number(f.capacity), transportHours: Number(f.transportHours), distanceKm: f.distanceKm.trim() === '' ? null : Number(f.distanceKm), totalCost: Number(f.totalCost), offeredPrice: Number(f.offeredPrice), eligible: f.eligible, storageSuitable: f.storageSuitable, source: f.source, reference: f.reference.trim() }]);
     setF(blank);
   };
   const sendOffer = (e: FormEvent) => {
@@ -34,6 +35,16 @@ export default function SmartMatchPage() {
     const r = demo.dispatch({ type: 'offer', listingId: listing.id, quantity: Number(offerQty), price: isZeroPriceRoute(listing.route) ? 0 : Number(offerPrice), kind: isZeroPriceRoute(listing.route) ? 'purchase' : 'offer' });
     setMsg(r.ok ? { ok: true, text: 'سُجل العرض كمعلّق. يقرر المزارع قبوله أو رفضه من مساره الأصلي.' } : { ok: false, text: r.error });
   };
+
+  function sendCandidate(candidate: MatchCandidate) {
+    if (!listing) return;
+    const free = isZeroPriceRoute(listing.route);
+    const result = demo.dispatch({
+      type: 'offer', listingId: listing.id, quantity: candidate.quantity,
+      price: free ? 0 : candidate.offeredPrice, kind: free ? 'purchase' : 'offer', candidate,
+    });
+    setMsg(result.ok ? { ok: true, text: 'سُجل عرض الجهة كمعلّق للمراجعة في رحلة الدفعة.' } : { ok: false, text: result.error });
+  }
 
   const ranked = listing ? rankMatches(listing, list, demo.now) : [];
   const d = listing ? evaluateCascade(listing, demo.now) : null;
@@ -48,7 +59,7 @@ export default function SmartMatchPage() {
           {demo.listings.map(l => <option key={l.id} value={l.id}>{l.crop} — {l.quantity} طن — {l.id}</option>)}
         </select>
       </label>
-      <div className="cp-links"><Link href={`/passport?id=${encodeURIComponent(id)}`}>جواز الدفعة</Link><Link href="/marketplace">سوق الفوائض</Link><Link href="/farm">قرارات المزارع</Link><Link href="/logistics">النقل</Link></div>
+      <div className="cp-links"><Link href={`/passport?id=${encodeURIComponent(id)}`}>جواز الدفعة</Link><Link href="/marketplace">سوق الفوائض</Link><Link href={farmJourneyHref(id)}>رحلة الدفعة وقرارات المزارع</Link><Link href="/logistics">النقل</Link></div>
       {d && <span className={`cp-status ${d.status}`}>{d.status === 'eligible' ? `مسار: ${d.route}` : d.completeness}</span>}
     </div>
     {!listing ? <div className="panel">لا توجد دفعة مختارة. انشر من <Link href="/farm" className="text-link">المزرعة</Link>.</div> : <>
@@ -80,6 +91,7 @@ export default function SmartMatchPage() {
             <div><dt>الكمية / السعة</dt><dd>{c.quantity} / {c.capacity} طن</dd></div>
           </dl>
           <h3>{c.eligibleForMatch ? 'السبب' : 'أسباب الاستبعاد'}</h3><ul>{c.reasons.map(r => <li key={r}>{r}</li>)}</ul>
+          {c.eligibleForMatch && <Button onClick={() => sendCandidate(c)} disabled={demo.offers.some(offer => offer.listingId === id && offer.origin?.id === c.id)}>تسجيل عرض الجهة</Button>}
           <Button variant="outline" testId={`button-remove-${c.id}`} onClick={() => setList(l => l.filter(x => x.id !== c.id))}>إزالة</Button>
         </li>)}</ol>}
       </section>
@@ -89,7 +101,7 @@ export default function SmartMatchPage() {
           <label>الكمية (طن)<input required type="number" min={0} step="0.1" max={listing.quantity} data-testid="input-offer-qty" value={offerQty} onChange={e => setOfferQty(e.target.value)}/></label>
           <label>السعر (ر.س/طن)<input required type="number" min={0} data-testid="input-offer-price" value={offerPrice} onChange={e => setOfferPrice(e.target.value)}/></label>
           <div className="wide"><Button type="submit" testId="button-create-offer">تسجيل العرض</Button></div>
-          {msg && <div className={`wide cp-msg ${msg.ok ? '' : 'err'}`} role="status">{msg.text} {msg.ok && <Link href="/farm" className="text-link">انتقل للمزرعة</Link>}</div>}
+          {msg && <div className={`wide cp-msg ${msg.ok ? '' : 'err'}`} role="status">{msg.text} {msg.ok && <Link href={farmJourneyHref(id)} className="text-link">راجع العرض في رحلة الدفعة</Link>}</div>}
         </form>
       </section>
       {reviews.length > 0 && <section className="panel"><SectionTitle title="مراجعات الطلبات"/><ul>{reviews.map(([oid, r]) => <li key={oid}>{oid}: {r.reason} — {new Date(r.at).toLocaleString('ar-SA')}</li>)}</ul></section>}

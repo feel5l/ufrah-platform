@@ -1,5 +1,5 @@
 // Shared contract for Wufrah's local, illustrative prototype. Not a real transaction system.
-import type { AuditEvent, CostInput, OrderReview, PassportData } from './competition-types';
+import type { AuditEvent, CostInput, MatchCandidate, OrderReview, PassportData } from './competition-types';
 export type Crop = 'طماطم' | 'تمور' | 'خيار' | 'بطاطس' | 'ورقيات';
 export type Quality = 'درجة أولى ممتازة' | 'درجة ثانية تصنيعية' | 'تالف / مخلفات حصاد';
 export type Destination = 'بيع مباشر طازج' | 'تصنيع غذائي' | 'خيري' | 'تحويل حيوي';
@@ -62,6 +62,8 @@ export interface Listing {
   history: RouteChange[];
 }
 export interface Offer {
+  acceptedQuantity?: number;
+  origin?: Pick<MatchCandidate, 'id' | 'name' | 'source' | 'reference'>;
   id: string;
   listingId: string;
   crop: Crop;
@@ -113,8 +115,8 @@ export type DemoAction =
   | { type: 'passport'; listingId: string; data: PassportData }
   | { type: 'costs'; orderId: string; data: CostInput }
   | { type: 'publish'; input: ListingInput }
-  | { type: 'offer'; listingId: string; quantity: number; price: number; kind: 'offer' | 'purchase' }
-  | { type: 'decide'; offerId: string; decision: 'accept' | 'reject' }
+  | { type: 'offer'; listingId: string; quantity: number; price: number; kind: 'offer' | 'purchase'; candidate?: MatchCandidate }
+  | { type: 'decide'; offerId: string; decision: 'accept' | 'reject'; acceptQuantity?: number }
   | { type: 'book'; orderId: string; truckId: string }
   | { type: 'cancel'; orderId: string }
   | { type: 'advance'; orderId: string; event: 'start' | 'arrive' | 'confirm' }

@@ -1,6 +1,7 @@
-import { applyAction, effectiveNow, sweep } from './demo-logic.ts';
+import { applyAction, effectiveNow, isZeroPriceRoute, sweep } from './demo-logic.ts';
 import { evaluateCascade, validPassport } from './cascade-engine.ts';
 import { LOCAL_FARM_ID, validFarmProfile } from './demo-validation.ts';
+import { rankMatches } from './smart-match.ts';
 import { validCosts } from './economics.ts';
 import type { DemoAction, DemoState } from './demo-types';
 
@@ -68,6 +69,19 @@ export function safeApplyAction(state: DemoState, action: DemoAction, realNow: D
       const reviews = { ...base.reviews }; delete reviews[order.id]; base = { ...base, reviews };
     }
   }
+  const candidate = action.type === 'offer' ? action.candidate : undefined;
+  if (candidate && listing && action.type === 'offer') {
+    const price = isZeroPriceRoute(listing.route) ? 0 : candidate.offeredPrice;
+    const [match] = rankMatches(listing, [candidate], now);
+    if (!match.eligibleForMatch || action.price !== price || action.quantity !== candidate.quantity ||
+        base.offers.some(item => item.listingId === listing.id && item.origin?.id === candidate.id))
+      return { state, result: { ok: false as const, error: 'العرض لا يطابق جهة مؤهلة أو سبق تسجيله لهذه الدفعة.' } };
+  }
   const outcome = applyAction(base, action, realNow);
+  if (candidate && outcome.result.ok) {
+    const created = outcome.state.offers.at(-1)!;
+    const { id, name, source, reference } = candidate;
+    outcome.state = { ...outcome.state, offers: [...outcome.state.offers.slice(0, -1), { ...created, origin: { id, name, source, reference } }] };
+  }
   return { ...outcome, state: outcome.state === state && !outcome.result.ok ? state : audit(reviewOrders(outcome.state, effectiveNow(outcome.state, realNow)), order?.id ?? listingId ?? 'local', outcome.result.ok ? 'إجراء تجريبي ناجح' : outcome.result.error) };
 }

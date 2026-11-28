@@ -71,12 +71,15 @@ export function DemoProvider({ children, isolatedState, fixedNow }: { children: 
       const outcome = safeApplyAction(snapshot.current.state, action, stamp);
       // A rejected stale offer or a due cascade transition may change state; persist it too.
       if (!outcome.result.ok && outcome.state === snapshot.current.state) return outcome.result;
+      if (!isValidStoredState(outcome.state)) return { ok: false, error: 'تعذر اعتماد تغيير غير متسق.' };
       const raw = JSON.stringify(outcome.state);
       if (action.type === 'reset' && actual !== null)
         window.localStorage.setItem(`${STORAGE_KEY}.before-reset.${Date.now()}.${crypto.randomUUID()}`, actual);
       const previous = snapshot.current.state;
-      const addedFirstExtension = !previous.farmProfile && !previous.listings.some(item => item.photo || item.passport?.storageChanged) &&
-        (outcome.state.farmProfile || outcome.state.listings.some(item => item.photo || item.passport?.storageChanged));
+      const hasExtension = (state: DemoState) => Boolean(state.farmProfile ||
+        state.listings.some(item => item.photo || item.passport?.storageChanged) ||
+        state.offers.some(item => item.origin || item.acceptedQuantity !== undefined));
+      const addedFirstExtension = !hasExtension(previous) && hasExtension(outcome.state);
       if (addedFirstExtension && actual !== null) {
         window.localStorage.setItem(`${STORAGE_KEY}.before-p3-plus.${Date.now()}.${crypto.randomUUID()}`, actual);
       }

@@ -7,6 +7,11 @@ import { isValidStoredState } from '../src/lib/demo-validation.ts';
 import { safeApplyAction } from '../src/lib/safe-actions.ts';
 
 const now = new Date('2026-11-28T09:00:00Z');
+const eligiblePassport = {
+    maturity: 'crop-appropriate', temperatureC: 22, temperatureSource: 'declared',
+    storageEvidence: '', transportHours: 1, recipientEligible: true, recipientEvidence: 'سيناريو اختبار',
+    bioFacilityAccepted: false, source: 'سيناريو', evidence: '', mode: 'simulation', checkedAt: now.toISOString(),
+  } as const;
 
 test('يحفظ ملف المزرعة المحلي ويحتفظ بمعرفه عبر التحرير والاستعادة', () => {
   const legacy = initialState(now);
@@ -62,20 +67,45 @@ test('يعيد الإدراج معرف الدفعة الجديدة ويحفظ ل
 test('يرفع اقتراب النافذة أولوية التصريف ويوقفها عند تغير الحفظ', () => {
   const state = initialState(now);
   const listing = state.listings[0];
-  const passport = {
-    maturity: 'crop-appropriate', temperatureC: 22, temperatureSource: 'declared',
-    storageEvidence: '', transportHours: 1, recipientEligible: true, recipientEvidence: 'سيناريو اختبار',
-    bioFacilityAccepted: false, source: 'سيناريو', evidence: '', mode: 'simulation', checkedAt: now.toISOString(),
-  } as const;
-  const eligible = safeApplyAction(state, { type: 'passport', listingId: listing.id, data: passport }, now).state;
+  const eligible = safeApplyAction(state, { type: 'passport', listingId: listing.id, data: eligiblePassport }, now).state;
   assert.equal(getFarmJourney(eligible, listing.id, now)?.priority.level, 'normal');
   const nearEnd = new Date(Date.parse(listing.harvestAt) + 19 * 3600000);
   assert.equal(getFarmJourney(eligible, listing.id, nearEnd)?.priority.level, 'urgent');
   const held = safeApplyAction(eligible, {
-    type: 'passport', listingId: listing.id, data: { ...passport, storageChanged: true },
+    type: 'passport', listingId: listing.id, data: { ...eligiblePassport, storageChanged: true },
   }, nearEnd).state;
   assert.equal(getFarmJourney(held, listing.id, nearEnd)?.decision.status, 'review');
   assert.equal(getFarmJourney(held, listing.id, nearEnd)?.priority.level, 'hold');
   assert.equal(held.listings[0].quantity, listing.quantity);
   assert.equal(safeApplyAction(held, { type: 'decide', offerId: held.offers[0].id, decision: 'accept' }, nearEnd).result.ok, false);
+});
+
+test('يربط العرض بمصدر المطابقة ويخصم المقدار المقبول جزئيًا مرة واحدة', () => {
+  const seed = initialState(now);
+  const listing = seed.listings[0];
+  const ready = safeApplyAction(seed, { type: 'passport', listingId: listing.id, data: eligiblePassport }, now).state;
+  const candidate = {
+    id: 'candidate-1', name: 'جهة اختبار', source: 'scenario', reference: 'سيناريو الاختبار',
+    quantity: 5, capacity: 7, transportHours: 1, distanceKm: null, totalCost: 40, offeredPrice: 225,
+    eligible: true, storageSuitable: true,
+  } as const;
+  const requested = safeApplyAction(ready, {
+    type: 'offer', listingId: listing.id, quantity: 5, price: 225, kind: 'offer', candidate,
+  }, now);
+  assert.equal(requested.result.ok, true);
+  const offer = requested.state.offers.at(-1)!;
+  assert.equal(offer.origin?.name, candidate.name);
+  assert.equal(requested.state.listings[0].quantity, 7);
+  const rejected = safeApplyAction(requested.state, { type: 'decide', offerId: offer.id, decision: 'accept', acceptQuantity: 6 }, now);
+  assert.equal(rejected.result.ok, false);
+  const accepted = safeApplyAction(requested.state, { type: 'decide', offerId: offer.id, decision: 'accept', acceptQuantity: 4 }, now);
+  assert.equal(accepted.result.ok, true);
+  assert.equal(accepted.state.orders[0].quantity, 4);
+  assert.equal(accepted.state.offers.at(-1)?.acceptedQuantity, 4);
+  assert.equal(accepted.state.listings[0].quantity, 3);
+  assert.equal(isValidStoredState(accepted.state), true);
+  const duplicate = safeApplyAction(accepted.state, { type: 'decide', offerId: offer.id, decision: 'accept', acceptQuantity: 4 }, now);
+  assert.equal(duplicate.result.ok, false);
+  assert.equal(duplicate.state.orders.length, 1);
+  assert.equal(duplicate.state.listings[0].quantity, 3);
 });

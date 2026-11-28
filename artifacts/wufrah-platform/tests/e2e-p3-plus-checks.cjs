@@ -152,6 +152,54 @@ async function guidedListing(browser, origin, log) {
     assert.equal((await state()).listings.at(-1).quantity, 7);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     log('P3+ أولوية تصريف مفسّرة تتغير مع الوقت وتوقف المسار بعد تغير ظروف الحفظ');
+
+    await page.goto(origin + `/passport?id=${second.id}`);
+    await page.getByLabel('تغيّرت ظروف الحفظ وتحتاج إلى مراجعة').uncheck();
+    await fillPassport(page);
+    await page.getByRole('link', { name: 'متابعة رحلة الدفعة' }).click();
+    await page.getByRole('link', { name: 'مراجعة المطابقة والعروض' }).click();
+    async function addCandidate(name, capacity) {
+      await page.getByTestId('input-name').fill(name);
+      await page.getByTestId('input-source').selectOption('scenario');
+      await page.getByTestId('input-quantity').fill('5');
+      await page.getByTestId('input-capacity').fill(capacity);
+      await page.getByTestId('input-hours').fill('1');
+      await page.getByTestId('input-cost').fill('40');
+      await page.getByTestId('input-price').fill('225');
+      await page.getByTestId('input-reference').fill('بيانات سيناريو الاختبار');
+      await page.getByTestId('input-eligible').check();
+      await page.getByTestId('input-storage').check();
+      await page.getByTestId('button-add-candidate').click();
+    }
+    await addCandidate('جهة اختبار ملائمة', '6');
+    await addCandidate('جهة اختبار بسعة أقل', '2');
+    const limited = page.getByTestId(/^row-candidate-/).filter({ hasText: 'جهة اختبار بسعة أقل' });
+    assert.match(await limited.innerText(), /السعة/);
+    assert.equal(await limited.getByRole('button', { name: 'تسجيل عرض الجهة' }).count(), 0);
+    assert.equal((await state()).listings.at(-1).quantity, 7);
+    await page.getByTestId(/^row-candidate-/).filter({ hasText: 'جهة اختبار ملائمة' })
+      .getByRole('button', { name: 'تسجيل عرض الجهة' }).click();
+    await page.getByText('سُجل عرض الجهة كمعلّق للمراجعة في رحلة الدفعة.').waitFor();
+    const selectedOffer = (await state()).offers.at(-1);
+    assert.equal(selectedOffer.origin.name, 'جهة اختبار ملائمة');
+    await page.getByTestId('input-offer-qty').fill('5');
+    await page.getByTestId('input-offer-price').fill('224');
+    await page.getByTestId('button-create-offer').click();
+    const competingOffer = (await state()).offers.at(-1);
+    await page.getByRole('link', { name: 'راجع العرض في رحلة الدفعة' }).click();
+    const offerCard = page.getByTestId(`journey-offer-${selectedOffer.id}`);
+    await offerCard.getByLabel('الكمية المقبولة (طن)').fill('4');
+    await offerCard.getByRole('button', { name: 'قبول العرض' }).click();
+    assert.match(await offerCard.innerText(), /مقبول/);
+    assert.match(await page.getByTestId(`journey-offer-${competingOffer.id}`).innerText(), /انتهى العرض/);
+    const accepted = await state();
+    assert.equal(accepted.listings.at(-1).quantity, 3);
+    assert.equal(accepted.orders.length, 1);
+    assert.equal(accepted.orders[0].quantity, 4);
+    assert.equal(accepted.ledger.length, 0);
+    assert.match(await priority.innerText(), /أولوية مرتفعة/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    log('P3+ مقارنة جهتين وعرض مرتبط بمصدره وقبول 4 من 5 أطنان مع بقاء 3 من أصل 7 ورفض المنافس المتقادم');
   } finally {
     await context.close();
   }
