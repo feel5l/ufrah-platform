@@ -1,0 +1,29 @@
+.hero-art.saudi-hero-photo{margin:0;border-radius:140px 140px 12px 12px;height:420px;box-shadow:0 14px 36px #29482b16}
+.saudi-hero-photo img{height:100%;width:100%;object-fit:cover}
+.saudi-hero-photo::after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(transparent,#102c20e8);pointer-events:none}
+.saudi-hero-photo figcaption{position:absolute;inset:auto 25px 25px;z-index:1;display:grid;gap:7px;color:#fff}
+.saudi-hero-photo figcaption span{font-size:12px;color:#e9d5a1}
+.saudi-hero-photo figcaption strong{font-size:23px;line-height:1.6}
+.saudi-hero-photo figcaption small{font-size:11px;color:#e0e8dc}
+.saudi-photos{margin:35px 0 42px}
+.saudi-photos-heading{max-width:650px;margin-bottom:22px}
+.saudi-photos-heading h2{font-size:27px;color:#294b34;margin:8px 0}
+.saudi-photos-heading p{font-size:12px;line-height:1.9;color:#627567}
+.saudi-photo-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.saudi-photo-grid figure{margin:0;overflow:hidden;border:1px solid #dce5d5;border-radius:10px;background:#f8faf4}
+.saudi-photo-grid img{width:100%;height:290px;display:block;object-fit:cover;object-position:center 27%}
+.saudi-photo-grid figcaption{padding:18px}
+.saudi-photo-grid h3{font-size:17px;color:#294b34;margin:0 0 6px}
+.saudi-photo-grid p{font-size:12px;line-height:1.8;color:#627567;margin:0 0 10px}
+.saudi-photo-credit{display:block;font-size:10px;line-height:1.9;color:#627567}
+.saudi-photo-credit a{color:#376241;text-decoration:underline;text-underline-offset:3px}
+.saudi-panel-photo{display:grid;grid-template-columns:minmax(220px,38%) 1fr;direction:ltr;overflow:hidden;margin:0 0 24px;border-radius:12px;border:1px solid #dce5d5;background:#eef3e8;min-height:210px}
+.saudi-panel-photo>img{width:100%;height:100%;min-height:210px;max-height:245px;object-fit:cover;display:block}
+.saudi-panel-photo figcaption{direction:rtl;text-align:right;padding:24px 28px;align-self:center}
+.saudi-panel-photo-tag{font-size:10px;letter-spacing:.02em;color:#516f46}
+.saudi-panel-photo h2{font-size:23px;line-height:1.6;color:#294b34;margin:6px 0}
+.saudi-panel-photo p{font-size:12px;color:#536a59;line-height:1.8;margin:0 0 9px}
+.saudi-panel-photo-note{display:block;font-size:10px;line-height:1.8;color:#627567;margin-top:4px}
+.saudi-panel-photo--market,.saudi-panel-photo--wallet{background:#f5f0e3;border-color:#e8dfc8}
+@media(max-width:600px){.saudi-panel-photo{grid-template-columns:1fr}.saudi-panel-photo>img{height:155px;min-height:155px;max-height:155px}.saudi-panel-photo figcaption{padding:16px 18px}.saudi-panel-photo h2{font-size:20px}.saudi-panel-photo-note,.saudi-panel-photo-tag{font-size:11px}}
+@media(max-width:767px){.hero-art.saudi-hero-photo{height:330px;max-width:380px}.saudi-photo-grid{grid-template-columns:1fr;gap:18px}.saudi-photo-grid img{height:260px}.saudi-photos-heading h2{font-size:23px}.saudi-photo-credit{font-size:11px}}

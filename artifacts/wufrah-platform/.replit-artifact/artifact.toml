@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "وفرة | Wufrah"
+description = "نموذج وفرة التجريبي لتوجيه فائض المحاصيل: البيع ثم التبرع ثم التحويل الحيوي، مع بيانات محلية في المتصفح."
+version = "1.0.0"
+id = "artifacts/wufrah-platform"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25407
+
+[services.development]
+run = "pnpm --filter @workspace/wufrah-platform run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/wufrah-platform", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/wufrah-platform/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25407"
+BASE_PATH = "/"
