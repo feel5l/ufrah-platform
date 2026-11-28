@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'wouter';
+import { Link, useLocation } from 'wouter';
+import { validListingPhoto, MAX_LISTING_PHOTO_BYTES } from '@/lib/listing-photo';
 import { FarmProfilePanel } from '@/components/farm-profile';
 import { farmJourneyHref } from '@/lib/farm-journey';
 import { SaudiPanelPhoto } from '@/components/saudi-photos';
@@ -42,7 +43,10 @@ function TimeLeft({ listing, now }: { listing: Listing; now: Date }) {
 }
 
 export function FarmPage() {
-  const { listings, offers, now, dispatch } = useDemo();
+  const { listings, offers, now, dispatch, farmProfile } = useDemo();
+  const [, navigate] = useLocation();
+  const [photo, setPhoto] = useState<File>();
+  const [publishing, setPublishing] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<FarmForm>(emptyFarmForm);
   const [attempted, setAttempted] = useState(false);
@@ -68,20 +72,41 @@ export function FarmPage() {
   const currentIndex = plan.reduce((found, step, index) => Date.parse(step.from) <= now.getTime() ? index : found, 0);
   const pending = offers.filter(offer => offer.status === 'pending');
 
-  const publish = (event: FormEvent<HTMLFormElement>) => {
+  const publish = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setAttempted(true);
     setNotice(null);
-    if (uniqueErrors.length) return;
-    const result = dispatch({ type: 'publish', input: draft });
+    if (publishing || uniqueErrors.length) return;
+    setPublishing(true);
+    let localPhoto: string | undefined;
+    try {
+      if (photo) {
+        if (photo.size > MAX_LISTING_PHOTO_BYTES) throw new Error('حجم الصورة يتجاوز 256 كيلوبايت.');
+        localPhoto = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject();
+          reader.onerror = () => reject();
+          reader.readAsDataURL(photo);
+        });
+        if (!validListingPhoto(localPhoto)) throw new Error('اختر صورة JPEG أو PNG أو WebP صالحة.');
+      }
+    } catch (error) {
+      setNotice({ kind: 'error', text: error instanceof Error ? error.message : 'تعذرت قراءة الصورة المحلية.' });
+      setPublishing(false);
+      return;
+    }
+    const result = dispatch({ type: 'publish', input: { ...draft, farmId: farmProfile?.id, photo: localPhoto } });
+    setPublishing(false);
     if (!result.ok) {
       setNotice({ kind: 'error', text: result.error });
       return;
     }
-    setNotice({ kind: 'success', text: 'نُشر الفائض كاملاً في نافذته الأولى؛ ينتقل تلقائياً إلى التبرع ثم التحويل الحيوي إن لم يُبع. بيانات محلية للتجربة فقط.' });
+    setNotice({ kind: 'success', text: 'نُشر الإدراج محليًا. استكمل الفحص في جواز الدفعة قبل التداول.' });
+    setPhoto(undefined);
     setForm(emptyFarmForm());
     setShowForm(false);
     setAttempted(false);
+    if (farmProfile && result.listingId) navigate(`/passport?id=${encodeURIComponent(result.listingId)}`);
   };
   const decide = (offerId: string, decision: 'accept' | 'reject') => {
     const result = dispatch({ type: 'decide', offerId, decision });
@@ -91,7 +116,11 @@ export function FarmPage() {
   };
 
   return <div className="fm" dir="rtl" data-testid="farm-page">
-    <header className="fm-head"><div><div className="fm-eyebrow">إدارة الفائض من المصدر</div><h1>مساحة المزارع</h1><p>أدرج محصولك بقائمة فحص بصري، وتابع انتقاله الزمني والطلبات الواردة في مكان واحد.</p></div><Button type="button" className="fm-btn" onClick={() => setShowForm(current => !current)} data-testid="add-surplus-open"><Plus size={16}/>{showForm ? 'إغلاق نموذج الإدراج' : 'إضافة فائض محصول'}</Button></header>
+    <header className="fm-head"><div><div className="fm-eyebrow">إدارة الفائض من المصدر</div><h1>مساحة المزارع</h1><p>أدرج محصولك بقائمة فحص بصري، وتابع انتقاله الزمني والطلبات الواردة في مكان واحد.</p></div><Button type="button" className="fm-btn" disabled={publishing} onClick={() => {
+      if (!showForm && farmProfile && !form.region.trim()) update('region', farmProfile.region);
+      if (showForm) setPhoto(undefined);
+      setShowForm(current => !current);
+    }} data-testid="add-surplus-open"><Plus size={16}/>{showForm ? 'إغلاق نموذج الإدراج' : 'إضافة فائض محصول'}</Button></header>
     <SaudiPanelPhoto panel="farm" />
     <DemoWarning/>
     <FarmProfilePanel/>
@@ -105,7 +134,7 @@ export function FarmPage() {
     </section>
     <NoticeBox notice={notice} testId="status-farm"/>
     <div className="fm-banner"><div className="fm-banner-icon"><Sprout size={23}/></div><div><b>الشلال الزمني</b><span>يُعرض الفائض للبيع أولاً، ثم ينتقل تلقائياً إلى التبرع قبل نهاية مدته، ثم إلى التحويل الحيوي.</span></div><div className="fm-banner-side">مساحة تجريبية · محفوظة محلياً</div></div>
-    {showForm && <section className="fm-section" data-testid="surplus-form"><div className="fm-section-head"><div><h2>إضافة فائض محصول</h2><p>جميع الحقول مطلوبة. راجع خطة الانتقال الزمني قبل النشر.</p></div><span className="fm-count">خطوة ١ / ٢</span></div>
+    {showForm && <section className="fm-section" data-testid="surplus-form"><div className="fm-section-head"><div><h2>إضافة فائض محصول</h2><p>الصورة اختيارية. راجع خطة الانتقال الزمني قبل النشر.</p></div><span className="fm-count">خطوة ١ / ٢</span></div>
       <form className="fm-form" onSubmit={publish} noValidate>
         <label className="fm-field">نوع المحصول<select value={form.crop} onChange={e => update('crop', e.target.value as Crop)} data-testid="surplus-crop">{CROPS.map(crop => <option key={crop} value={crop}>{crop}</option>)}</select><small>{STORAGE_LABEL[form.storage]}: البيع حتى {CROP_CONFIG[form.crop].windows[form.storage].saleHours} ساعة والتبرع حتى {CROP_CONFIG[form.crop].windows[form.storage].donationHours} ساعة من القطف.</small></label>
         <label className="fm-field">الكمية المتاحة (طن)<input type="number" min="0.1" max="200" step="0.001" inputMode="decimal" value={form.quantity} onChange={e => update('quantity', e.target.value)} placeholder="مثال: 10" data-testid="surplus-quantity"/><small>من 0.1 إلى 200 طن، حتى ثلاث منازل عشرية.</small></label>
@@ -116,9 +145,13 @@ export function FarmPage() {
         <label className="fm-field">وقت القطف (توقيت الرياض)<input type="time" value={form.harvestTime} onChange={e => update('harvestTime', e.target.value)} data-testid="surplus-harvest-time"/><small>تبدأ نوافذ الصلاحية من القطف لا من النشر.</small></label>
         <label className="fm-field">ظروف الحفظ منذ القطف<select value={form.storage} onChange={e => update('storage', e.target.value as Storage)} data-testid="surplus-storage"><option value="ambient">دون تبريد</option><option value="cold">مبرد باستمرار بالحرارة الموصى بها</option></select><small>اختر «مبرد» فقط إن لم ينقطع التبريد منذ القطف.</small></label>
         <label className="fm-field">تاريخ الاستلام<input type="date" value={form.pickupDate} onChange={e => update('pickupDate', e.target.value)} data-testid="surplus-pickup"/></label>
+        <label className="fm-field fm-wide">صورة الدفعة (اختيارية)
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => setPhoto(event.target.files?.[0])}/>
+          <small>تُحفظ محليًا. الحد 256 كيلوبايت. الصورة توثيق بصري ولا تثبت سلامة الغذاء.</small>
+        </label>
         {attempted && uniqueErrors.length > 0 && <ul className="fm-errors fm-wide" role="alert" data-testid="surplus-errors">{uniqueErrors.map((error, index) => <li key={`${error}-${index}`}>{error}</li>)}</ul>}
         <div className="fm-plan fm-wide" data-testid="allocation-preview"><div className="fm-plan-head"><b>خطة الانتقال الزمني قبل النشر · درجة ({GRADE_LETTER[grade]})</b><span>قواعد مكتوبة · لا ذكاء اصطناعي</span></div>{plan.length ? <><CascadeTimeline steps={plan} current={plan[currentIndex].stage} testId="cascade-preview"/>{currentIndex > 0 && <p className="fm-hint" data-testid="late-listing-note">مضى على القطف أكثر من نافذة البيع؛ سيُنشر الإدراج مباشرة في {plan[currentIndex].route}.</p>}</> : <p className="fm-hint">أكمل البيانات الصحيحة لعرض خطة الانتقال قبل النشر.</p>}<p className="fm-hint">الكمية كلها تبدأ في المرحلة الأولى، وينتقل غير المبيع فقط. الخطة ليست فحصاً للسلامة؛ يلزم تقييم بشري لكل مسار غذائي.</p></div>
-        <div className="fm-form-actions fm-wide"><Button type="submit" className="fm-btn" data-testid="surplus-submit"><Plus size={16}/>نشر الفائض تجريبياً</Button><p className="fm-hint">سيظهر الإدراج في السوق داخل هذا النموذج.</p></div>
+        <div className="fm-form-actions fm-wide"><Button type="submit" className="fm-btn" data-testid="surplus-submit" disabled={publishing}><Plus size={16}/>نشر الفائض تجريبياً</Button><p className="fm-hint">سيظهر الإدراج في السوق داخل هذا النموذج.</p></div>
       </form>
     </section>}
     <div className="fm-columns"><section className="fm-section"><div className="fm-section-head"><div><h2>الفوائض المعروضة</h2><p>المرحلة الحالية لكل إدراج والوقت المتبقي قبل انتقاله.</p></div><span className="fm-count">{listings.length} إدراج</span></div>{listings.length ? <div className="fm-list">{listings.map(listing => <article className="fm-listing" key={listing.id} data-testid={`farm-listing-${listing.id}`}><div className="fm-row"><div><h3>{listing.crop} · درجة ({GRADE_LETTER[listing.quality]})</h3><p>#{listing.id} · {listing.quality}</p></div><span className={`fm-pill ${listing.route === 'خيري' ? 'charity' : ''}`} data-testid={`farm-route-${listing.id}`}>{listing.route}</span></div><div className="fm-listing-meta"><span><b>{numberText(listing.quantity)} طن</b> متاح من {numberText(listing.originalQuantity)}</span><StageBadge stage={listing.stage}/><TimeLeft listing={listing} now={now}/>{!isZeroPriceRoute(listing.route) && <span><b>{numberText(listing.price)}</b> ر.س / طن</span>}</div></article>)}</div> : <div className="fm-empty">لا توجد إدراجات حتى الآن. أضف فائضاً لبدء التجربة.</div>}</section>

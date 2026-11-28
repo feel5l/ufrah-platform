@@ -1,5 +1,6 @@
 import { CHECKLIST_ITEMS, gradeFromChecklist, harvestInstant, isZeroPriceRoute, listingPlan, MAX_CLOCK_OFFSET_MINUTES } from './demo-logic.ts';
 import { validPassport } from './cascade-engine.ts';
+import { validListingPhoto } from './listing-photo.ts';
 import { validCosts } from './economics.ts';
 import type { Checklist, DemoState, Destination, FarmProfile, LedgerEntry, Listing, Offer, Order, RouteChange, Truck } from './demo-types';
 
@@ -64,6 +65,7 @@ function isRouteChange(value: unknown): value is RouteChange {
 }
 function isListing(value: unknown): value is Listing {
   if (!record(value)) return false;
+  if (value.photo !== undefined && !validListingPhoto(value.photo)) return false;
   if (value.passport !== undefined && !validPassport(value.passport)) return false;
   return text(value.id) && member(crops, value.crop) && member(qualities, value.quality) && isChecklist(value.checklist) &&
     text(value.farm) && text(value.region) && quantity(value.quantity, 0) && quantity(value.originalQuantity, 0.001) &&
@@ -157,7 +159,10 @@ export function isValidStoredState(value: unknown): value is DemoState {
       !Object.entries(value.reviews).every(([id, review]) => orders.has(id) && record(review) && text(review.reason) && timestamp(review.at)))) return false;
   if (value.audit !== undefined && (!Array.isArray(value.audit) || !arrayOf(value.audit, (entry): entry is RecordValue =>
       record(entry) && text(entry.id) && timestamp(entry.at) && text(entry.action) && text(entry.entityId) && text(entry.result)))) return false;
-  for (const listing of value.listings) if (!historyMatchesPlan(listing)) return false;
+  const farmProfile = value.farmProfile as FarmProfile | undefined;
+  for (const listing of value.listings) {
+    if (!historyMatchesPlan(listing) || (listing.farmId !== undefined && listing.farmId !== farmProfile?.id)) return false;
+  }
 
   for (const offer of value.offers) {
     const listing = listings.get(offer.listingId);

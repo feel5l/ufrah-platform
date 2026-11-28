@@ -1,3 +1,4 @@
+import { validListingPhoto } from './listing-photo.ts';
 import type {
   ActionResult, Checklist, Crop, DemoAction, DemoState, Destination,
   Listing, ListingInput, Offer, Order, Quality, RouteChange, Stage, Storage,
@@ -263,6 +264,7 @@ export function effectiveNow(state: Pick<DemoState, 'clockOffsetMinutes'>, realN
 
 export function validateListing(input: ListingInput, today: Date = new Date()): Partial<Record<keyof ListingInput, string>> {
   const errors: Partial<Record<keyof ListingInput, string>> = {};
+  if (input.photo !== undefined && !validListingPhoto(input.photo)) errors.photo = 'صورة الدفعة غير مدعومة أو تتجاوز 256 كيلوبايت.';
   if (!isCrop(input.crop)) errors.crop = 'اختر محصولاً من قائمة المحاكاة.';
   if (!isChecklist(input.checklist)) errors.checklist = 'أكمل قائمة الفحص البصري الخماسية.';
   if (!validQuantity(input.quantity)) errors.quantity = 'يجب أن تكون الكمية رقماً محدوداً بين 0.1 و200 طن وبدقة لا تتجاوز 0.001 طن.';
@@ -388,7 +390,15 @@ export function applyAction(state: DemoState, action: DemoAction, realNow: Date 
       const errors = validateListing(action.input, now);
       if (Object.keys(errors).length) return failure(base, Object.values(errors).join(' '));
       const id = issueId('DEMO-LST', new Set(base.listings.map(item => item.id)));
-      return success({ ...base, listings: [...base.listings, buildListing(id, action.input, stamp)] });
+      if (action.input.farmId !== undefined && action.input.farmId !== base.farmProfile?.id)
+        return failure(base, 'ملف المزرعة المحدد غير متاح.');
+      const listing = buildListing(id, action.input, stamp);
+      if (action.input.farmId && base.farmProfile) {
+        listing.farmId = base.farmProfile.id;
+        listing.farm = base.farmProfile.name;
+      }
+      if (action.input.photo !== undefined) listing.photo = action.input.photo;
+      return { state: { ...base, listings: [...base.listings, listing] }, result: { ok: true, listingId: id } };
     }
     case 'offer': {
       const listing = base.listings.find(item => item.id === action.listingId);

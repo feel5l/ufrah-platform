@@ -18,6 +18,8 @@ export interface Checklist {
 }
 
 export interface ListingInput {
+  farmId?: string;
+  photo?: string;
   crop: Crop;
   checklist: Checklist;
   quantity: number;
@@ -36,6 +38,8 @@ export interface RouteChange { route: Destination; stage: Stage; price: number; 
 
 export interface Listing {
   passport?: PassportData;
+  farmId?: string;
+  photo?: string;
   id: string;
   crop: Crop;
   quality: Quality;
@@ -117,7 +121,7 @@ export type DemoAction =
   | { type: 'dispute'; orderId: string; issue: string }
   | { type: 'advanceClock'; hours: number }
   | { type: 'reset' };
-export type ActionResult = { ok: true } | { ok: false; error: string };
+export type ActionResult = { ok: true; listingId?: string } | { ok: false; error: string };
 export interface DemoContext extends DemoState {
   dispatch: (action: DemoAction) => ActionResult;
   /** الوقت التجريبي الحالي (الوقت الفعلي + الإزاحة). */

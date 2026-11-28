@@ -74,4 +74,67 @@ async function farmWorkspace(browser, origin, log) {
   }
 }
 
-module.exports = { farmWorkspace };
+module.exports = { farmWorkspace, guidedListing };
+
+
+async function guidedListing(browser, origin, log) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ar-SA' });
+  const page = await context.newPage();
+  const state = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j50cAAAAASUVORK5CYII=', 'base64');
+  try {
+    await page.goto(origin + '/farm');
+    await page.getByRole('button', { name: 'بدء تجربة المزارع' }).click();
+    await page.getByLabel('اسم المزرعة').fill('مزرعة الاختبار');
+    await page.getByLabel('منطقة المزرعة').fill('القصيم');
+    await page.getByRole('button', { name: 'حفظ ملف المزرعة' }).click();
+    await page.getByText('حُفظ ملف المزرعة على هذا المتصفح.').waitFor();
+
+    const harvest = new Date(Date.now() + 2 * 3600000).toISOString();
+    const pickup = new Date(Date.now() + 27 * 3600000).toISOString();
+    async function fillListing() {
+      await page.getByTestId('add-surplus-open').click();
+      assert.equal(await page.getByTestId('surplus-location').inputValue(), 'القصيم');
+      await page.getByTestId('surplus-quantity').fill('7');
+      await page.getByTestId('surplus-price').fill('225');
+      await page.getByTestId('surplus-harvest').fill(harvest.slice(0, 10));
+      await page.getByTestId('surplus-harvest-time').fill(harvest.slice(11, 16));
+      await page.getByTestId('surplus-pickup').fill(pickup.slice(0, 10));
+    }
+
+    await fillListing();
+    const file = page.getByLabel('صورة الدفعة (اختيارية)');
+    await file.setInputFiles({ name: 'invalid.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') });
+    await page.getByTestId('surplus-submit').click();
+    assert.match(await page.getByTestId('status-farm').innerText(), /اختر صورة JPEG/);
+    assert.equal((await state()).listings.length, 1);
+    await file.setInputFiles({ name: 'fixture.png', mimeType: 'image/png', buffer: png });
+    await page.getByTestId('surplus-submit').click();
+    await page.waitForURL('**/passport?id=*');
+    let data = await state();
+    assert.equal(data.listings.length, 2);
+    const first = data.listings.at(-1);
+    assert.equal(first.quantity, 7);
+    assert.equal(new URL(page.url()).searchParams.get('id'), first.id);
+    assert.ok(await page.getByRole('img', { name: 'صورة محلية للدفعة' }).evaluate(img => img.decode().then(() => img.naturalWidth)));
+    assert.match(await page.getByTestId('status-decision').innerText(), /يحتاج مراجعة/);
+    await page.getByRole('link', { name: 'متابعة رحلة الدفعة' }).click();
+    await page.getByTestId('farm-journey').waitFor();
+
+    await page.goto(origin + '/farm');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await fillListing();
+    await page.getByTestId('surplus-submit').click();
+    await page.waitForURL('**/passport?id=*');
+    data = await state();
+    const second = data.listings.at(-1);
+    assert.notEqual(second.id, first.id);
+    assert.equal(second.photo, undefined);
+    await page.reload();
+    assert.equal(new URL(page.url()).searchParams.get('id'), second.id);
+    assert.match(await page.getByTestId('status-decision').innerText(), /يحتاج مراجعة/);
+    log('P3+ إدراج موجّه لدفعتين مع صورة محلية اختيارية، وفتح الجواز الصحيح بعد إعادة التحميل');
+  } finally {
+    await context.close();
+  }
+}

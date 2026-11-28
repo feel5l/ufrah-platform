@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import QRCode from 'qrcode';
+import { farmJourneyHref } from '@/lib/farm-journey';
 import { useDemo } from '../lib/demo-context';
 import { EMPTY_PASSPORT, evaluateCascade } from '../lib/cascade-engine';
 import type { DataSource, Maturity, PassportData } from '../lib/competition-types';
@@ -62,7 +63,7 @@ export default function PassportPage() {
           {demo.listings.map(l => <option key={l.id} value={l.id}>{l.crop} — {l.farm} — {l.id}</option>)}
         </select>
       </label>
-      <div className="cp-links"><Link href="/farm">المزرعة</Link><Link href="/marketplace">سوق الفوائض</Link><Link href="/routing">التوجيه</Link><Link href="/logistics">النقل</Link><Link href={`/smart-match?id=${encodeURIComponent(id)}`}>الترشيح</Link></div>
+      <div className="cp-links"><Link href="/farm">المزرعة</Link>{listing && <Link href={farmJourneyHref(id)}>متابعة رحلة الدفعة</Link>}<Link href="/marketplace">سوق الفوائض</Link><Link href="/routing">التوجيه</Link><Link href="/logistics">النقل</Link><Link href={`/smart-match?id=${encodeURIComponent(id)}`}>الترشيح</Link></div>
     </div>
     {!listing || !d ? <div className="panel">لم تُعثر على الدفعة {id}.</div> : <>
       <div className="cp-grid">
@@ -90,6 +91,10 @@ export default function PassportPage() {
         <dl className="cp-kv">
           {([['المحصول', listing.crop], ['الجودة', listing.quality], ['المزرعة', listing.farm], ['المنطقة', listing.region], ['الكمية', `${listing.quantity} / ${listing.originalQuantity} طن`], ['السعر', `${listing.price} ر.س/طن`], ['المسار', listing.route], ['الحفظ', listing.storage === 'cold' ? 'مبرد' : 'دون تبريد'], ['القطف', fmt(listing.harvestAt)], ['الاستلام', listing.pickupDate], ['النشر', fmt(listing.createdAt)], ['عيوب ظاهرة', Object.entries(listing.checklist).filter(([, v]) => v).map(([k]) => k).join('، ') || 'لا شيء مسجل']] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
         </dl>
+        {listing.photo && <figure>
+          <img className="w-full max-w-xs rounded-lg" src={listing.photo} alt="صورة محلية للدفعة"/>
+          <figcaption>صورة توثيقية محفوظة في المتصفح.</figcaption>
+        </figure>}
         <h3>الجواز المحفوظ</h3>
         {p ? <dl className="cp-kv">
           {([['النضج', MATURITY[p.maturity]], ['الحرارة', p.temperatureC === null ? 'غير مسجلة' : `${p.temperatureC} °م`], ['مصدر الحرارة', SOURCE[p.temperatureSource]], ['توثيق الحفظ', p.storageEvidence || '—'], ['ساعات النقل', p.transportHours ?? '—'], ['أهلية الجهة', p.recipientEligible ? 'مُقرة' : 'غير مُقرة'], ['مرجع الأهلية', p.recipientEvidence || '—'], ['قبول منشأة حيوية', p.bioFacilityAccepted ? 'نعم' : 'لا'], ['المصدر', p.source || '—'], ['الدليل', p.evidence || '—'], ['النمط', p.mode === 'field' ? 'ميداني' : 'محاكاة'], ['وقت الفحص', fmt(p.checkedAt)]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}

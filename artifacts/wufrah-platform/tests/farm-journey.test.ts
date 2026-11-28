@@ -31,3 +31,29 @@ test('يرفض اسمًا أو منطقة غير صالحة ويمنع استع�
   }
   assert.equal(isValidStoredState({ ...legacy, farmProfile: { id: 'DEMO-FARM-0001', name: '', region: 'القصيم' } }), false);
 });
+
+
+test('يعيد الإدراج معرف الدفعة الجديدة ويحفظ لقطة المزرعة وصورة محلية اختيارية', () => {
+  const legacy = initialState(now);
+  const profile = safeApplyAction(legacy, { type: 'saveFarmProfile', name: 'مزرعة الاختبار', region: 'القصيم' }, now).state;
+  const photo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j50cAAAAASUVORK5CYII=';
+  const input = {
+    crop: 'طماطم', checklist: { cracks: false, mold: false, softness: false, color: false, insects: false },
+    quantity: 7, price: 225, region: 'القصيم', harvestDate: '2026-11-28', harvestTime: '11:00', storage: 'ambient',
+    pickupDate: '2026-11-29', farmId: profile.farmProfile!.id, photo,
+  } as const;
+  const published = safeApplyAction(profile, { type: 'publish', input }, now);
+  assert.equal(published.result.ok, true);
+  if (!published.result.ok) return;
+  const listing = published.state.listings.at(-1)!;
+  assert.equal(published.result.listingId, listing.id);
+  assert.equal(listing.farmId, profile.farmProfile?.id);
+  assert.equal(listing.farm, 'مزرعة الاختبار');
+  assert.equal(listing.photo, photo);
+  assert.equal(isValidStoredState(published.state), true);
+  assert.equal(isValidStoredState({ ...published.state, farmProfile: undefined }), false);
+
+  const rejected = safeApplyAction(profile, { type: 'publish', input: { ...input, photo: 'data:image/svg+xml;base64,PHN2Zz4=' } }, now);
+  assert.equal(rejected.result.ok, false);
+  assert.deepEqual(rejected.state.listings, profile.listings);
+});

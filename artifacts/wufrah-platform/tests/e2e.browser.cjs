@@ -294,12 +294,17 @@ async function fillHarvest(target, hoursAgo) { const h = riyadh(-hoursAgo); awai
   const backupBytes = fs.readFileSync(await backupDownload.path());
   const backup = JSON.parse(backupBytes.toString('utf8'));
   assert.equal(backup.product, 'WUFRAH');
-  for (const content of ['{broken', JSON.stringify({ ...backup, schema: 999 })]) {
+  for (const [content, expected] of [
+    ['{broken', /ملف JSON غير صالح/],
+    [JSON.stringify({ ...backup, schema: 999 }), /نسخة غير متوافقة/],
+  ]) {
     await testid('backup-file').setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from(content) });
-    assert.match(await testid('backup-status').innerText(), /غير|متوافق/);
+    await testid('backup-status').filter({ hasText: expected }).waitFor();
+    assert.match(await testid('backup-status').innerText(), expected);
     assert.equal(await page.evaluate(key => localStorage.getItem(key), KEY), protectedRaw);
   }
   await testid('backup-file').setInputFiles({ name: 'valid.json', mimeType: 'application/json', buffer: backupBytes });
+  await testid('backup-status').filter({ hasText: /نسخة متسقة/ }).waitFor();
   const restoreButton = page.getByRole('button', { name: 'تأكيد الاستعادة', exact: true });
   assert.ok(await restoreButton.isDisabled());
   await page.getByRole('checkbox').check(); await restoreButton.click();
@@ -374,7 +379,10 @@ async function fillHarvest(target, hoursAgo) { const h = riyadh(-hoursAgo); awai
   assert.equal(await blockedPage.evaluate(key => localStorage.getItem(key), KEY), null);
   await blockedContext.close(); log('فشل التخزين لا يعرض حفظاً ناجحاً ولا يطبق الإجراء ولا يقدّم الساعة');
   assert.deepEqual(pageErrors, []); log('لا توجد أخطاء JavaScript أثناء الرحلة');
-  if (!process.env.WUFRAH_E2E_RESUME) await plus.farmWorkspace(browser, ORIGIN, log);
+  if (!process.env.WUFRAH_E2E_RESUME) {
+    await plus.farmWorkspace(browser, ORIGIN, log);
+    await plus.guidedListing(browser, ORIGIN, log);
+  }
   browserReport.finishedAt = new Date().toISOString(); saveReport();
   await browser.close(); console.log(process.env.WUFRAH_E2E_RESUME ? `ALL REMAINING CHECKS PASSED FROM ${process.env.WUFRAH_E2E_RESUME}` : 'ALL END-TO-END CHECKS PASSED');
   console.log('BROWSER_COUNTS', JSON.stringify({ passed: browserReport.passed, failed: 0, skipped: 0 }));
