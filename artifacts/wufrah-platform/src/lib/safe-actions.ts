@@ -1,5 +1,6 @@
 import { applyAction, effectiveNow, sweep } from './demo-logic.ts';
 import { evaluateCascade, validPassport } from './cascade-engine.ts';
+import { LOCAL_FARM_ID, validFarmProfile } from './demo-validation.ts';
 import { validCosts } from './economics.ts';
 import type { DemoAction, DemoState } from './demo-types';
 
@@ -26,6 +27,16 @@ export function safeApplyAction(state: DemoState, action: DemoAction, realNow: D
   const stamp = now.toISOString();
   function audit(next: DemoState, entityId: string, result: string) {
     return { ...next, audit: [...(next.audit ?? []), { id: `EVENT-${(next.audit?.length ?? 0) + 1}`, at: stamp, action: action.type, entityId, result }] };
+  }
+  if (action.type === 'saveFarmProfile') {
+    const farmProfile = {
+      id: LOCAL_FARM_ID,
+      name: typeof action.name === 'string' ? action.name.trim() : '',
+      region: typeof action.region === 'string' ? action.region.trim() : '',
+    };
+    if (!validFarmProfile(farmProfile))
+      return { state, result: { ok: false as const, error: 'أدخل اسم المزرعة والمنطقة، بحد أقصى 80 حرفًا لكل حقل.' } };
+    return { state: audit({ ...base, farmProfile }, farmProfile.id, 'حُفظ ملف المزرعة التجريبي.'), result: { ok: true as const } };
   }
   if (action.type === 'passport') {
     if (!validPassport(action.data) || !base.listings.some(l => l.id === action.listingId))

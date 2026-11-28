@@ -11,6 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const extra = require('./e2e-p3-checks.cjs');
+const plus = require('./e2e-p3-plus-checks.cjs');
 if (process.env.P3_FINAL_GATE && process.env.WUFRAH_E2E_RESUME) throw new Error('P3 requires a complete non-resumed journey.');
 const ORIGIN = process.env.WUFRAH_URL || 'http://127.0.0.1:3000';
 const KEY = 'wufrah-source-demo-v3';
@@ -373,6 +374,7 @@ async function fillHarvest(target, hoursAgo) { const h = riyadh(-hoursAgo); awai
   assert.equal(await blockedPage.evaluate(key => localStorage.getItem(key), KEY), null);
   await blockedContext.close(); log('فشل التخزين لا يعرض حفظاً ناجحاً ولا يطبق الإجراء ولا يقدّم الساعة');
   assert.deepEqual(pageErrors, []); log('لا توجد أخطاء JavaScript أثناء الرحلة');
+  if (!process.env.WUFRAH_E2E_RESUME) await plus.farmWorkspace(browser, ORIGIN, log);
   browserReport.finishedAt = new Date().toISOString(); saveReport();
   await browser.close(); console.log(process.env.WUFRAH_E2E_RESUME ? `ALL REMAINING CHECKS PASSED FROM ${process.env.WUFRAH_E2E_RESUME}` : 'ALL END-TO-END CHECKS PASSED');
   console.log('BROWSER_COUNTS', JSON.stringify({ passed: browserReport.passed, failed: 0, skipped: 0 }));

@@ -74,6 +74,9 @@ export function DemoProvider({ children, isolatedState, fixedNow }: { children: 
       const raw = JSON.stringify(outcome.state);
       if (action.type === 'reset' && actual !== null)
         window.localStorage.setItem(`${STORAGE_KEY}.before-reset.${Date.now()}.${crypto.randomUUID()}`, actual);
+      if (action.type === 'saveFarmProfile' && !snapshot.current.state.farmProfile && actual !== null) {
+        window.localStorage.setItem(`${STORAGE_KEY}.before-p3-plus.${Date.now()}.${crypto.randomUUID()}`, actual);
+      }
       window.localStorage.setItem(STORAGE_KEY, raw);
       const next: StorageSnapshot = { state: outcome.state, raw, blocked: false };
       snapshot.current = next;

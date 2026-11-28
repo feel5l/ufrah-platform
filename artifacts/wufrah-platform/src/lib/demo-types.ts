@@ -89,7 +89,9 @@ export interface Order {
 }
 export interface Truck { id: string; name: string; capacity: number; }
 export interface LedgerEntry { id: string; orderId: string; gross: number; commission: number; net: number; at: string; }
+export interface FarmProfile { id: string; name: string; region: string; }
 export interface DemoState {
+  farmProfile?: FarmProfile;
   costs?: Record<string, CostInput>;
   reviews?: Record<string, OrderReview>;
   audit?: AuditEvent[];
@@ -103,6 +105,7 @@ export interface DemoState {
   ledger: LedgerEntry[];
 }
 export type DemoAction =
+  | { type: 'saveFarmProfile'; name: string; region: string }
   | { type: 'passport'; listingId: string; data: PassportData }
   | { type: 'costs'; orderId: string; data: CostInput }
   | { type: 'publish'; input: ListingInput }

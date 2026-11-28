@@ -1,4 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'wouter';
+import { FarmProfilePanel } from '@/components/farm-profile';
+import { farmJourneyHref } from '@/lib/farm-journey';
 import { SaudiPanelPhoto } from '@/components/saudi-photos';
 import { AlertCircle, CheckCircle2, Factory, HandHeart, Leaf, MapPin, Package, Plus, Sprout } from 'lucide-react';
 import { Button } from '@/components/demo-ui';
@@ -91,6 +94,15 @@ export function FarmPage() {
     <header className="fm-head"><div><div className="fm-eyebrow">إدارة الفائض من المصدر</div><h1>مساحة المزارع</h1><p>أدرج محصولك بقائمة فحص بصري، وتابع انتقاله الزمني والطلبات الواردة في مكان واحد.</p></div><Button type="button" className="fm-btn" onClick={() => setShowForm(current => !current)} data-testid="add-surplus-open"><Plus size={16}/>{showForm ? 'إغلاق نموذج الإدراج' : 'إضافة فائض محصول'}</Button></header>
     <SaudiPanelPhoto panel="farm" />
     <DemoWarning/>
+    <FarmProfilePanel/>
+    <section className="fm-section" aria-label="متابعة الدفعات">
+      <h2>متابعة الدفعات</h2>
+      {listings.length ? <ul>{[...listings].reverse().map(item => <li key={item.id}>
+        <Link className="text-link" href={farmJourneyHref(item.id)} data-testid={`farm-journey-${item.id}`}>
+          {item.crop} · <bdi>{item.id}</bdi> · {numberText(item.quantity)} طن متبقية
+        </Link>
+      </li>)}</ul> : <p>أدرج دفعتك الأولى للبدء.</p>}
+    </section>
     <NoticeBox notice={notice} testId="status-farm"/>
     <div className="fm-banner"><div className="fm-banner-icon"><Sprout size={23}/></div><div><b>الشلال الزمني</b><span>يُعرض الفائض للبيع أولاً، ثم ينتقل تلقائياً إلى التبرع قبل نهاية مدته، ثم إلى التحويل الحيوي.</span></div><div className="fm-banner-side">مساحة تجريبية · محفوظة محلياً</div></div>
     {showForm && <section className="fm-section" data-testid="surplus-form"><div className="fm-section-head"><div><h2>إضافة فائض محصول</h2><p>جميع الحقول مطلوبة. راجع خطة الانتقال الزمني قبل النشر.</p></div><span className="fm-count">خطوة ١ / ٢</span></div>

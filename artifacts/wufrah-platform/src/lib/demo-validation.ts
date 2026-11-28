@@ -1,7 +1,7 @@
 import { CHECKLIST_ITEMS, gradeFromChecklist, harvestInstant, isZeroPriceRoute, listingPlan, MAX_CLOCK_OFFSET_MINUTES } from './demo-logic.ts';
 import { validPassport } from './cascade-engine.ts';
 import { validCosts } from './economics.ts';
-import type { Checklist, DemoState, Destination, LedgerEntry, Listing, Offer, Order, RouteChange, Truck } from './demo-types';
+import type { Checklist, DemoState, Destination, FarmProfile, LedgerEntry, Listing, Offer, Order, RouteChange, Truck } from './demo-types';
 
 // This validates a local snapshot for consistency; it is not an authenticity or security check.
 const crops = new Set(['طماطم', 'تمور', 'خيار', 'بطاطس', 'ورقيات']);
@@ -129,9 +129,16 @@ function historyMatchesPlan(listing: Listing): boolean {
   return last.route === listing.route && last.stage === listing.stage && last.price === listing.price;
 }
 
+export const LOCAL_FARM_ID = 'DEMO-FARM-0001';
+export function validFarmProfile(value: unknown): value is FarmProfile {
+  return record(value) && value.id === LOCAL_FARM_ID &&
+    [value.name, value.region].every(field => text(field) && field === field.trim() && field.length <= 80);
+}
+
 /** Validate both the shape and the cross-record invariants of a stored demo snapshot. */
 export function isValidStoredState(value: unknown): value is DemoState {
   if (!record(value) || value.version !== 3 ||
+      (value.farmProfile !== undefined && !validFarmProfile(value.farmProfile)) ||
       !Number.isInteger(value.clockOffsetMinutes) || (value.clockOffsetMinutes as number) < 0 ||
       (value.clockOffsetMinutes as number) > MAX_CLOCK_OFFSET_MINUTES ||
       !arrayOf(value.listings, isListing) || !arrayOf(value.offers, isOffer) ||

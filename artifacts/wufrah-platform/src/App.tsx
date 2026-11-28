@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import DataSafety from '@/components/data-safety';
+import FarmJourneyPage from '@/pages/FarmJourneyPage';
 import PassportPage from '@/pages/PassportPage';
 import SmartMatchPage from '@/pages/SmartMatchPage';
 import EconomicsPage from '@/pages/EconomicsPage';
@@ -116,7 +117,7 @@ function HomePage() {
 }
 
 function Router() {
-  return <Shell><RoutedErrorBoundary><Switch><Route path="/economics" component={EconomicsPage}/><Route path="/research" component={ResearchImpactPage}/><Route path="/simulation" component={SimulationLabPage}/><Route path="/evidence" component={EvidencePage}/><Route path="/passport" component={PassportPage}/><Route path="/smart-match" component={SmartMatchPage}/><Route path="/data-safety" component={DataSafety}/><Route path="/" component={HomePage}/><Route path="/farm" component={FarmPage}/><Route path="/marketplace" component={MarketplacePage}/><Route path="/routing" component={RoutingPage}/><Route path="/logistics" component={LogisticsPage}/><Route path="/impact" component={ImpactPage}/><Route path="/wallet" component={WalletPage}/><Route component={NotFound}/></Switch></RoutedErrorBoundary></Shell>;
+  return <Shell><RoutedErrorBoundary><Switch><Route path="/economics" component={EconomicsPage}/><Route path="/research" component={ResearchImpactPage}/><Route path="/simulation" component={SimulationLabPage}/><Route path="/evidence" component={EvidencePage}/><Route path="/passport" component={PassportPage}/><Route path="/smart-match" component={SmartMatchPage}/><Route path="/data-safety" component={DataSafety}/><Route path="/" component={HomePage}/><Route path="/farm" component={FarmPage}/><Route path="/farm/journey" component={FarmJourneyPage}/><Route path="/marketplace" component={MarketplacePage}/><Route path="/routing" component={RoutingPage}/><Route path="/logistics" component={LogisticsPage}/><Route path="/impact" component={ImpactPage}/><Route path="/wallet" component={WalletPage}/><Route component={NotFound}/></Switch></RoutedErrorBoundary></Shell>;
 }
 
 function RoutedErrorBoundary({ children }: { children: ReactNode }) {
